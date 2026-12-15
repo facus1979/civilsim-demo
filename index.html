@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#081820">
+  <title>CivilSim · Observador mundial</title>
+  <link rel="stylesheet" href="estilos.css">
+  <script defer src="costas.js"></script>
+  <script defer src="motor.js"></script>
+  <script defer src="vista.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><ellipse cx="20" cy="20" rx="9" ry="17"/><path d="M3 20h34M6 11q14 5 28 0M6 29q14-5 28 0"/></svg>CivilSim</div>
+  <span class="mode">Observador mundial</span>
+  <button id="new">Nueva simulación</button>
+</header>
+<main>
+  <section class="atlas" aria-label="Mapa y calendario">
+    <div class="tools">
+      <label class="layer">Capa <select id="layer"><option>Comunidades</option><option>Reservas</option><option>Recursos</option><option>Territorios</option></select></label>
+      <div class="zoom">
+        <button id="minus" aria-label="Alejar">−</button>
+        <button id="home" aria-label="Ver mundo completo" title="Ver mundo completo">◎</button>
+        <button id="plus" aria-label="Acercar">+</button>
+      </div>
+    </div>
+    <div id="surface">
+      <canvas id="map" tabindex="0" aria-label="Mapa mundial. Usá las flechas para desplazar, más y menos para acercar y alejar. También podés elegir un territorio desde la ficha."></canvas>
+      <div id="tip" hidden></div>
+    </div>
+    <div class="legend"><div id="key"></div><span>Costas actuales · Escenario sintético</span></div>
+    <div class="clock">
+      <div><small id="status">En pausa</small><strong id="date">Cargando…</strong></div>
+      <button id="play" aria-label="Reproducir" disabled>▶</button>
+      <div class="steps"><button data-step="day">+1 día</button><button data-step="month">+1 mes</button><button data-step="year">+1 año</button></div>
+      <select id="speed" aria-label="Velocidad de reproducción"><option value="day">Día / s</option><option value="month" selected>Mes / s</option><option value="year">Año / s</option></select>
+    </div>
+  </section>
+  <aside>
+    <section class="summary">
+      <small>Panorama global</small>
+      <div id="stats"></div>
+    </section>
+    <section class="details">
+      <label for="place">Explorar comunidades</label>
+      <select id="place"></select>
+      <div id="info"></div>
+      <form id="lookup"><label for="cell">Territorio</label><input id="cell" type="number" required min="1"><button>Ir</button></form>
+    </section>
+  </aside>
+</main>
+<footer><span id="seedLabel">CivilSim · 0A</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
+<dialog id="setup">
+  <form id="restart">
+    <small>Observador · 3000 a. C.</small><h2>Nueva simulación</h2>
+    <label>Semilla <input id="seed" type="number" min="0" max="4294967295" required></label>
+    <label>Escala <select id="size"><option value="base">5.000 territorios · 100 comunidades</option><option value="large">10.000 territorios · 200 comunidades</option></select></label>
+    <p>La misma semilla y escala reproducen el inicio. Al comenzar se reemplaza el último avance local.</p>
+    <div class="actions"><button type="button" data-close>Cancelar</button><button class="accent">Comenzar</button></div>
+  </form>
+</dialog>
+<dialog id="help">
+  <small>Prototipo 0A</small><h2>Un mundo en movimiento</h2>
+  <p>Elegí una comunidad y avanzá un mes. Todas revisan cuántas jornadas dedicar al alimento, incluso lejos de la cámara. Los puntos ámbar indican menos de 30 días de reserva.</p>
+  <p>Arrastrá el mapa y usá la rueda o los botones para acercarte. También podés elegir una comunidad o ingresar el número de territorio. Seleccioná un vecino para recorrer la región.</p>
+  <p>La fecha usa un calendario gregoriano extendido. Las costas modernas de Natural Earth sirven de referencia. Los grupos, cantidades, condiciones ambientales y recursos son simulados. Los nombres regionales orientan la lectura.</p>
+  <p>Esta prueba mantiene fija la población. Todavía no incluye comercio, migración ni gobiernos. El navegador intenta guardar el último avance en este dispositivo. Con la página cerrada el tiempo se detiene.</p>
+  <button class="accent" data-close>Volver al mapa</button>
+</dialog>
+<noscript>Activá JavaScript para iniciar la simulación local.</noscript>
+</body></html>
