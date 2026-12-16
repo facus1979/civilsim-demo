@@ -107,8 +107,9 @@ globalThis.Gobierno=(()=>{
     const households=Array.from({length:10},(_,i)=>({cash:i<4?9:18,max:i<4?6:7,got:0,id:i,key:draw(i)}));
     const transfer=()=>{for(const h of households.slice(0,4)){h.cash+=3;treasury-=3}};
     if(policy!=='none'){
-      for(const h of households.slice(4)){h.cash-=2;treasury+=2}
-      if(policy==='early')transfer();
+      if(policy==='issue')treasury+=12;
+      else for(const h of households.slice(4)){h.cash-=2;treasury+=2}
+      if(policy==='early'||policy==='issue')transfer();
     }
     const order=households.slice().sort((a,b)=>b.max-a.max||a.key-b.key||a.id-b.id);
     for(const max of [7,6])for(let round=0;round<2;round++)
@@ -119,12 +120,13 @@ globalThis.Gobierno=(()=>{
     const sold=stock-left;
     return {stock,price,policy,sold,left,unmet:20-sold,receipts:sold*price,
       poor:households.slice(0,4).reduce((n,h)=>n+h.got,0),treasury,
-      cash:households.reduce((n,h)=>n+h.cash,0),tax:policy==='none'?0:12};
+      cash:households.reduce((n,h)=>n+h.cash,0),tax:['none','issue'].includes(policy)?0:12,...(policy==='issue'?{issued:12}:{})};
   }
   function localMarket(w,g){
     const c=g.civic,m=c.money;
     if(!m)return;
-    if(g.people<20){if(c.finance)Credito.monthly(w,g,null);return}
+    if(w.era&&c.plaza&&g.people>=20)return;
+    if(g.people<20){if(c.plaza)Plaza.release(g);if(c.finance)Credito.monthly(w,g,null);return}
     // El productor vuelve a pagar salarios a los hogares antes de abrir la ronda.
     const stock=Math.min(g.stock,days(g)<15?16:20);
     const r=market(stock,g.plan.drought||days(g)<40?6:4,c.finance?.bond&&!c.finance.bond.funded?'early':m.policy,
@@ -252,6 +254,7 @@ globalThis.Gobierno=(()=>{
     const vote=kind=>Math.min(5,seats(g,kind));
     const valid=list=>requireThat(list.includes(value),'Medida inválida');
     const pay=n=>{requireThat(c.treasury>=n,'Faltan bienes públicos. Recaudá primero.');use(c,n)};
+    if(w.era&&['offer','treaty'].includes(type))requireThat(!Historia.closed(g),'Hace falta reabrir la oficina.');
     if(c.caretaker){
       requireThat(type==='petition'&&!c.appealed,'El consejo administra los recursos. Podés pedir una revisión por mes.');
       c.support=clamp(c.support+5);c.sessions++;c.appealed=true;
@@ -325,6 +328,7 @@ globalThis.Gobierno=(()=>{
       text='Se priorizó la meta de '+areas[value]+'. Se conservó el programa previo.';
     }else if(globalThis.Actores?.active(w)){
       if(['file','probe'].includes(type))text=Expediente.order(w,g,type);
+      else if(w.era&&type.startsWith('region.'))text=Historia.order(w,g,type.slice(7),value);
       else text=Actores.order(w,g,type,value);
     }else throw Error('Medida desconocida.');
     c.sessions++;
@@ -361,6 +365,8 @@ globalThis.Gobierno=(()=>{
         if(pending.kind==='exception')g.civic.delegate=false;
         game.pending=null;note(w,g,'Asumiste la decisión con '+g.politics.leader+'.');
       }
+    }else if(type==='era'&&globalThis.Actores?.active(w)){
+      Historia.begin(w,value);
     }else if(type==='upgrade'&&globalThis.Actores&&!Actores.active(w)){
       game.activated=true;Actores.activate(w);note(w,g,'Se incorporaron las instituciones del MVP 2.');
     }else if(type==='switch'||type==='vision'){

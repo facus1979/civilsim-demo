@@ -195,7 +195,7 @@ globalThis.CivilSim = (() => {
     const test=world.stress && world.day<90 && site.id===world.focus;
     const drought=test||random(world.seed+31,region,Math.floor(period/3))<.065;
     const rain=Math.floor(31*random(world.seed,site.id,period+100000))-15;
-    return {rain,drought};
+    return world.era?Historia.weather(world,site,{rain,drought}):{rain,drought};
   }
   function planWork(world,g,m,period) {
     const site=world.cells[g.id];
@@ -204,15 +204,18 @@ globalThis.CivilSim = (() => {
     const days=Math.floor(g.stock/Math.max(1,g.people));
     const effort=days<30?100:days>75?65:85;
     const {busy,bonus}=g.civic?Gobierno.effects(g):{busy:0,bonus:0};
-    const workers=Math.round((g.adults-busy)*effort/100);
+    const regional=world.era?Historia.environment(world,g,period,rain,drought):{soil:0,irrigation:0};
+    const duty=world.era?Math.min(g.adults-busy,g.region.duty||0):0;
+    const workers=Math.round((g.adults-busy-duty)*effort/100);
     const experience=Math.floor(g.society.skills.length/10);
-    const potential=Math.min(g.capacity*1.15,workers*(g.yieldBase+climate+rain+experience+bonus)/49);
+    const potential=Math.min(g.capacity*1.15,workers*(g.yieldBase+climate+rain+experience+bonus+regional.soil)/49);
     const daily=Math.floor(potential*(drought?.46:.72));
     const plots=Math.floor(potential*.14);
-    const water=Math.round(plots*(drought?.22:1+rain/100));
+    const water=Math.round(plots*(drought?.22+regional.irrigation:1+rain/100));
     const crop=irrigate(water,plots);
     g.plan={day:world.day,period,days,effort,workers,daily,climate,rain,drought,
       water,used:crop.used,growth:crop.food,people:g.people,stock:g.stock};
+    if(world.era)Object.assign(g.plan,{duty,soil:regional.soil,retained:g.region.water});
     if(g.history[0]?.period===period)g.history.shift();
     g.history.unshift(g.plan);
     g.history.length=Math.min(g.history.length,12);
@@ -262,6 +265,7 @@ globalThis.CivilSim = (() => {
         Sociedades.start(world,host,world.groups.find(g=>g.id===t.from));
       }
       if(globalThis.Actores?.active(world))Actores.setup(world,host);
+      if(world.era)Historia.init(world,host);
       host.lastArrival={...t,founded};
       world.moves.unshift(host.lastArrival);
       Intercambio.record(world,host,founded?"Fundación":"Llegada",t.people+" personas llegaron con "+t.stock+" raciones.",t.from);
@@ -310,6 +314,7 @@ globalThis.CivilSim = (() => {
     if(world.day)migrate(world,period);
     for(const g of world.groups){
       if(g.civic)Gobierno.work(world,g);
+      if(world.era&&world.day)Historia.monthly(world,g);
       planWork(world,g,m,period);
     }
     if(world.day && m===0){
@@ -329,6 +334,7 @@ globalThis.CivilSim = (() => {
       for(const t of world.trips)end=Math.min(end,t.arrival);
       end=Intercambio.boundary(world,end);
       if(world.game)end=Gobierno.boundary(world,end);
+      if(world.era)end=Historia.boundary(world,end);
       const interval=end-world.day;
       for(const g of world.groups) {
         const production=interval*g.plan.daily;
@@ -343,6 +349,7 @@ globalThis.CivilSim = (() => {
       if(world.trips.length)arrive(world);
       Intercambio.due(world,random);
       if(world.day===boundary) review(world);
+      if(world.era)Historia.tick(world);
       if(world.game)Gobierno.tick(world);
     }
     return world;
@@ -355,5 +362,9 @@ globalThis.CivilSim = (() => {
     world.anchor=world.game?.pending?undefined:anchor;
     return world;
   }
-  return {random,create,advance,step,dateAt,next,label,distance,resources,irrigate,harvest,consume,dispatch,travel,arrive};
+  function replan(world){
+    const d=dateAt(world.day),m=d.getUTCMonth();
+    for(const g of world.groups)planWork(world,g,m,d.getUTCFullYear()*12+m);
+  }
+  return {replan,random,create,advance,step,dateAt,next,label,distance,resources,irrigate,harvest,consume,dispatch,travel,arrive};
 })();

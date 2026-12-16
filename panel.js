@@ -95,22 +95,25 @@ globalThis.PanelGobierno=(()=>{
     $('indicators').innerHTML=[['Reserva',days+(days===1?' día':' días')],['Apoyo',c.support+' %'],['Tesoro',c.treasury],['Sesiones',Math.max(0,gov.capacity(g)-c.sessions)+' / '+gov.capacity(g)]]
       .map(([key,x])=>'<div><b>'+x+'</b>'+key+'</div>').join('');
     $('decision').textContent=c.last;
-    $('council').querySelector('small').textContent=Actores.active(w)?'Gobierno · MVP 2':'Gobierno · MVP 1';
+    $('council').querySelector('small').textContent=w.era?'Gobierno · MVP 3':Actores.active(w)?'Gobierno · MVP 2':'Gobierno · MVP 1';
     const pending=game.pending;
     $('domains').hidden=!!pending||!!game.exile;
     const modern=Actores.active(w);
     const names=modern?titles.concat(['Pactos','Informes','Actores','Crédito']):titles;
+    if(w.era)names.push('Explorar','Región','Mercado');
+    $('domains').classList.toggle('expanded',!!w.era);
     if(tab>=names.length)tab=0;
     $('domains').innerHTML=names.map((name,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+name+'</button>').join('');
     let body;
     if(pending)body=showPending(w,g);
     else if(game.exile)body=note('La representación quedó sin territorio. El mundo sigue hasta recuperar contacto con una continuadora.');
     else if(c.caretaker&&tab!==4)body=note('El consejo tiene el control efectivo. Necesitás recuperar 40 de apoyo al abrir el mes.')+action('petition','Solicitar una audiencia · +5 de apoyo','',c.appealed);
-    else body=[cabinet,finance,projects,diplomacy,mandate,Mesa.treaty,Mesa.reports,Mesa.actors,Mesa.bank][tab](w,g,selected);
+    else body=[cabinet,finance,projects,diplomacy,mandate,Mesa.treaty,Mesa.reports,Mesa.actors,Mesa.bank,Regiones.explore,Regiones.province,Regiones.economy][tab](w,g,selected);
     if(!modern&&!pending&&!game.exile)body=note('Partida del MVP 1. Guardá una copia antes de cambiar las reglas.')+action('upgrade','Activar el MVP 2 en esta partida')+body;
+    if(modern&&!w.era&&!pending&&!game.exile)body=note('Esta partida conserva las reglas del MVP 2. Guardá una copia antes de actualizarlas.')+action('era','Activar el MVP 3 en esta partida','world')+body;
     const full=c.sessions>=gov.capacity(g)&&!pending;
     $('policy').innerHTML=(full?note('Sin sesiones disponibles. Avanzá al próximo mes.'):'')+body;
-    if(full||locked)for(const b of $('policy').querySelectorAll('button:not([data-do="upgrade"])'))b.disabled=true;
+    if(full||locked)for(const b of $('policy').querySelectorAll('button:not([data-do="upgrade"]):not([data-do="era"])'))b.disabled=true;
     else Mesa.bind(w,g);
     $('oneDay').disabled=locked||!!pending;
     $('modes').innerHTML=game.mode==='sandbox'&&!pending?
@@ -125,6 +128,17 @@ globalThis.PanelGobierno=(()=>{
     $('govern').textContent=playing?(game.pending?'Resolver':'Gobierno'):'Gobernar';
     document.querySelector('.mode').textContent=playing?(game.mode==='campaign'?'Campaña':'Sandbox')+' · '+g.name:'Observador mundial';
     $('office').hidden=!playing;
+    $('expansion').hidden=!w.era;
+    if(w.era){
+      const [title,,desc]=Historia.scenarios[w.era.scenario];
+      $('sceneName').textContent=title+' · MVP 3';
+      const r=g?.region;
+      $('sceneInfo').textContent=!playing?desc:r.mission?'Delegación en viaje hasta el '+date(r.mission.return):
+        Historia.closed(g)?'Oficina cerrada · '+r.office.done*20+' % de avance':
+        r.visits.length?g.econ.routes.filter(x=>x.capacity).length+' rutas descubiertas. Revisá los permisos en Explorar.':desc;
+      $('expansion').querySelector('div').hidden=!playing||!!game.pending;
+      for(const b of $('expansion').querySelectorAll('button'))b.disabled=busy;
+    }
     if(!playing){if($('council').open)$('council').close();return}
     $('officeTitle').textContent=g.name+' · '+g.politics.leader;
     $('brief').textContent=game.pending?'Decisión pendiente. El tiempo está en pausa.':g.civic.last;
@@ -140,6 +154,7 @@ globalThis.PanelGobierno=(()=>{
     const d=e.target.dataset;
     if(d.tab!==undefined){tab=Number(d.tab);render();$('policy').scrollTop=0}
     if(d.do&&!locked){
+      if(d.do==='era')tab=9;
       if(d.do==='resolveFile')tab=6;
       if(d.do==='ratify')tab=5;
       $('policy').scrollTop=0;

@@ -1,5 +1,5 @@
 'use strict';
-importScripts('costas.js','comercio.js?v=2b','sociedad.js?v=2b','motor.js?v=2b','gobierno.js?v=2b','actores.js?v=2b','credito.js?v=2b','expediente.js?v=2b','laboratorio.js?v=2b');
+importScripts('costas.js','comercio.js?v=3a','sociedad.js?v=3a','motor.js?v=3a','gobierno.js?v=3a','actores.js?v=3a','credito.js?v=3a','expediente.js?v=3a','laboratorio.js?v=3a','historia.js?v=3a','plaza.js?v=3a');
 let world;
 onmessage=({data})=>{
   try {
@@ -10,6 +10,7 @@ onmessage=({data})=>{
       else {
         world=CivilSim.create(data.seed,coasts,data.large,data.stress);
         if(data.mode)Gobierno.start(world,data.mode,data.actor);
+        Historia.configure(world,data.scenario);
         CivilSim.advance(world,data.day);world.anchor=data.anchor;
       }
       postMessage(world);

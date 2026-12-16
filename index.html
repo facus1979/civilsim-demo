@@ -5,20 +5,23 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#081820">
   <title>CivilSim · Gobierno y civilizaciones</title>
-  <link rel="stylesheet" href="estilos.css?v=2b">
+  <link rel="stylesheet" href="estilos.css?v=3a">
   <script defer src="costas.js"></script>
-  <script defer src="comercio.js?v=2b"></script>
-  <script defer src="sociedad.js?v=2b"></script>
-  <script defer src="motor.js?v=2b"></script>
-  <script defer src="gobierno.js?v=2b"></script>
-  <script defer src="laboratorio.js?v=2b"></script>
-  <script defer src="credito.js?v=2b"></script>
-  <script defer src="actores.js?v=2b"></script>
-  <script defer src="expediente.js?v=2b"></script>
-  <script defer src="lenguaje.js?v=2b"></script>
-  <script defer src="negociar.js?v=2b"></script>
-  <script defer src="panel.js?v=2b"></script>
-  <script defer src="vista.js?v=2b"></script>
+  <script defer src="comercio.js?v=3a"></script>
+  <script defer src="sociedad.js?v=3a"></script>
+  <script defer src="motor.js?v=3a"></script>
+  <script defer src="gobierno.js?v=3a"></script>
+  <script defer src="laboratorio.js?v=3a"></script>
+  <script defer src="credito.js?v=3a"></script>
+  <script defer src="actores.js?v=3a"></script>
+  <script defer src="expediente.js?v=3a"></script>
+  <script defer src="lenguaje.js?v=3a"></script>
+  <script defer src="negociar.js?v=3a"></script>
+  <script defer src="historia.js?v=3a"></script>
+  <script defer src="plaza.js?v=3a"></script>
+  <script defer src="regiones.js?v=3a"></script>
+  <script defer src="panel.js?v=3a"></script>
+  <script defer src="vista.js?v=3a"></script>
 </head>
 <body>
 <header>
@@ -61,6 +64,11 @@
       <p id="brief" role="status"></p>
       <button class="accent" id="officeButton">Tomar decisiones</button>
     </section>
+    <section id="expansion" hidden>
+      <small id="sceneName"></small>
+      <p id="sceneInfo"></p>
+      <div><button data-area="9">Explorar</button><button data-area="10">Región</button><button data-area="11">Mercado</button></div>
+    </section>
     <section class="summary">
       <small id="areaLabel">Panorama global</small>
       <div id="stats"></div>
@@ -79,7 +87,7 @@
     </section>
   </aside>
 </main>
-<footer><span id="seedLabel">CivilSim · MVP 2</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
+<footer><span id="seedLabel">CivilSim · MVP 3</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
 <dialog id="timeline" class="wide">
   <small>Archivo del mundo</small><h2>Crónica</h2>
   <div class="inline"><select id="scope" aria-label="Alcance"><option>Comunidad elegida</option><option>Todo el mundo</option></select>
@@ -109,7 +117,7 @@
   <div class="actions"><button data-close>Volver al mapa</button></div>
 </dialog>
 <dialog id="council" class="wide" aria-labelledby="seat">
-  <div class="cabhead"><small>Gobierno · MVP 2</small><button data-close aria-label="Cerrar gobierno">×</button></div>
+  <div class="cabhead"><small>Gobierno · MVP 3</small><button data-close aria-label="Cerrar gobierno">×</button></div>
   <h2 id="seat"></h2>
   <div id="indicators"></div>
   <div id="decision" role="status"></div>
@@ -121,6 +129,8 @@
 <dialog id="setup">
   <form id="restart">
     <small>CivilSim · 3000 a. C.</small><h2>Nueva simulación</h2>
+    <label>Escenario<select id="scenario"></select></label>
+    <p id="setting" class="note"></p>
     <label>Modo de juego<select id="mode"><option value="campaign">Campaña</option><option value="sandbox">Sandbox</option><option value="">Observador mundial</option></select></label>
     <p class="note" id="modeDescription"></p>
     <label id="societyField">Sociedad inicial<select id="society"></select></label>
@@ -133,8 +143,10 @@
   </form>
 </dialog>
 <dialog id="help">
-  <small>MVP 2</small><h2>Un mundo en movimiento</h2>
+  <small>MVP 3</small><h2>Un mundo en movimiento</h2>
   <p>Para jugar, elegí un grupo en el mapa y tocá Gobernar. La campaña empieza en 3000 a. C. con información local. Sandbox permite cambiar de sociedad al avanzar el tiempo. En el observador todas las decisiones son autónomas.</p>
+  <p>Para probar un primer contacto elegí Nueva simulación, Primer contacto y Campaña con la semilla 1979. Desde Explorar enviá una delegación costera. Avanzá dos meses y mirá la capa Intercambio. Disponés de tres plazas y podés negociar un reparto igualitario.</p>
+  <p>En El puerto cerrado, abrí Región y compará los plazos de cada autoridad. En Monzón débil, revisá el agua y la cosecha del Indo. Las condiciones, duraciones y cifras son experimentales.</p>
   <p>En Pactos, elegí Comunidad 098 con Baja Mesopotamia y la semilla 1979. Ofrecé un bien, confirmá y avanzá un mes. Probá aceptar el nuevo precio. Repetí con Enlaces en el gabinete para comparar los votos.</p>
   <p>Informes permite investigar y jugar el caso de Siracusa. Actores muestra relevos y el juramento. Para probar Crédito, recaudá tres bienes en Hacienda, abrí el mercado y autorizá el banco.</p>
   <p>En Gobierno, entrá en Hacienda, cobrá tres bienes y usalos para construir un canal en Obras. Cada medida ocupa una sesión. Al avanzar el mes se habilitan nuevas sesiones según la población adulta. Revisá compromisos y resultados en Mandato.</p>

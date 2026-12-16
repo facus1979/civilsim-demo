@@ -58,8 +58,9 @@ globalThis.Intercambio=(()=>{
     for(const g of sorted){
       if(!g.people)continue;
       const e=g.econ,days=g.stock/g.people;
-      const made=Math.floor((g.adults-g.plan.workers-(g.civic?Gobierno.effects(g).busy:0))/25);
+      const made=Math.floor((Math.max(0,g.adults-g.plan.workers-(g.plan.duty||0)-(g.civic?Gobierno.effects(g).busy:0)))/25);
       e.made+=made;e.goods+=made;
+      if(w.era&&Historia.closed(g)){e.reason='Oficina cerrada por reconstrucción';continue}
       const routes=e.routes.filter(r=>byId.get(r.id).people>0);
       if(!routes.length){e.reason='Sin conexión terrestre con otro grupo activo';continue}
       const options=routes.filter(r=>!g.politics?.bans[r.id] || g.politics.bans[r.id]<=w.day);
@@ -76,17 +77,22 @@ globalThis.Intercambio=(()=>{
         days:Math.floor(days),skill:g.society?.skills.at(-1)??null};
       const i=g.social?.idea;
       if(i)report.idea={origin:i.origin,opened:i.opened};
+      if(w.era){
+        report.heritage=Historia.sample(g);
+        if(g.civic?.money?.last)report.quote=Plaza.quote(g);
+      }
       m.reports.push(report);
       if(request<=0)continue;
-      const capacity=Math.max(1,Math.floor(120/best.path.length));
+      const capacity=best.capacity??Math.max(1,Math.floor(120/best.path.length));
       const held=Math.min(capacity,request);
       e.held+=held;e.reason='Pedido en viaje · '+held+' lotes';
       m.orders.push({id:g.id,seller:best.id,request,payment:held,capacity,
-        path:best.path,day:w.day,due:w.day+7,coverage:days,goal:45,netDays:900/g.people});
+        path:best.path,day:w.day,due:w.day+(best.capacity?Math.max(7,best.path.length):7),coverage:days,goal:45,netDays:900/g.people});
     }
   }
   function ship(w,from,to,quantity,loss,price,duration,path) {
     const a=from.econ,b=to.econ;
+    if(w.era&&(Historia.closed(from)||Historia.closed(to)))return false;
     if(!Number.isSafeInteger(quantity)||quantity<=0||loss<0||loss>=quantity||price<0||duration<1||
        from.stock<quantity||b.held<price||b.goods<price)return false;
     from.stock-=quantity;a.sold+=quantity;
@@ -110,6 +116,11 @@ globalThis.Intercambio=(()=>{
       const lots=Math.max(0,Math.floor((g.stock-g.people*protectedDays)/1000));
       for(const o of list){
         o.pact=p?.pact===o.id || byId.get(o.id).society.union===g.society.union;
+        if(w.era){
+          const buyer=byId.get(o.id);
+          o.capacity=Math.min(o.capacity,buyer.econ.routes.find(r=>r.id===g.id)?.capacity??o.capacity);
+          if(Historia.closed(g)||Historia.closed(buyer))o.capacity=0;
+        }
         if(p?.bans[o.id]>w.day)o.capacity=0;
       }
       const allocations=allocate(lots,list,i=>random(w.seed+81,id,w.day*257+i));
@@ -135,6 +146,7 @@ globalThis.Intercambio=(()=>{
       const receiver=byId.get(r.to);
       receiver.econ.news[r.from]=r;
       if(r.idea)Actores.receive(w,receiver,r);
+      if(w.era)Historia.receive(w,receiver,r);
     }
     m.reports=m.reports.filter(r=>r.due>w.day);
     for(const c of m.cargo)if(c.due===w.day){

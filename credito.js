@@ -94,7 +94,7 @@ globalThis.Credito=(()=>{
       .every(n=>Number.isSafeInteger(n)&&n>=0)&&b.pending<=b.deposits&&
       b.holders.every((n,i)=>n+b.receipts[i]===55)&&b.deposits===sum(b.holders)&&
       b.deposits+b.withdrawn===110&&equity(b)===b.capital+b.interest-b.loss&&
-      b.principal===a.principal-(a.impaired||0)&&a.turnover===a.cash+a.workers+f.levies+a.paid&&
+      b.principal===a.principal-(a.impaired||0)&&a.turnover===a.cash+a.workers+f.levies+a.paid+(a.inputs||0)&&
       a.paid===a.suppliers-a.principal+b.interest&&a.suppliers===100*f.loans&&
       a.workers+a.wages+f.levies-sum((f.businessTaxes||[]).map(x=>x.amount))===12*f.loans&&
       b.interest+a.interest===8*f.loans&&
@@ -162,5 +162,5 @@ globalThis.Credito=(()=>{
     }
     throw Error('Operación desconocida.');
   }
-  return {taxRoom,open,settle,withdraw,resolution,renew,issue,fund,collect,pay,equity,audit,monthly,order};
+  return {report,taxRoom,open,settle,withdraw,resolution,renew,issue,fund,collect,pay,equity,audit,monthly,order};
 })();
