@@ -64,10 +64,15 @@ globalThis.Credito=(()=>{
   function collect(f){
     check(f.bond?.funded&&f.publicCash<13,'No hay un vencimiento que financiar.');
     // Retención sobre salarios ya cobrados, sin tocar el presupuesto de la próxima rueda.
-    const n=Math.min(8,f.firm.workers,13-f.publicCash);
+    const n=Math.min(8,f.firm.workers,f.bond.principal+f.bond.interest-f.publicCash);
     check(n>0,'No quedan salarios disponibles para la retención.');
     f.firm.workers-=n;f.levies+=n;f.publicCash+=n;
     return n;
+  }
+  function taxRoom(f){
+    const a=f.firm,d=f.bond;
+    const free=a.cash-a.wages-a.interest-a.principal;
+    return d?.funded?Math.max(0,Math.min(8,free,d.principal+d.interest-f.publicCash)):0;
   }
   function pay(f,day,leader){
     const d=f.bond;
@@ -91,6 +96,8 @@ globalThis.Credito=(()=>{
       b.deposits+b.withdrawn===110&&equity(b)===b.capital+b.interest-b.loss&&
       b.principal===a.principal-(a.impaired||0)&&a.turnover===a.cash+a.workers+f.levies+a.paid&&
       a.paid===a.suppliers-a.principal+b.interest&&a.suppliers===100*f.loans&&
+      a.workers+a.wages+f.levies-sum((f.businessTaxes||[]).map(x=>x.amount))===12*f.loans&&
+      b.interest+a.interest===8*f.loans&&
       debts.every(d=>d.principal===sum(d.claims)&&d.paid+d.principal+d.interest===13&&
         d.paid===sum(d.payments.map(p=>p.cash))&&d.beneficiaries===(d.funded?12:0))&&
       f.levies===f.publicCash+sum(debts.map(d=>d.paid));
@@ -130,6 +137,14 @@ globalThis.Credito=(()=>{
       return 'Seis hogares acordaron financiar la próxima transferencia. El Estado deberá 13 UM.';
     }
     if(type==='collect')return 'Se retuvieron '+collect(f)+' UM de salarios para pagar el título.';
+    if(type==='profitTax'){
+      const n=taxRoom(f);
+      check(n>0&&Gobierno.seats(g,'coin')>=3,'Se requiere mayoría y caja libre después de salarios y deuda.');
+      f.firm.cash-=n;f.publicCash+=n;f.levies+=n;
+      (f.businessTaxes??=[]).push({day:w.day,leader:g.politics.leader,amount:n});
+      c.support=Math.max(0,c.support-1);
+      return 'El molino aportó '+n+' UM para el título. El apoyo bajó un punto.';
+    }
     if(type==='repay'){
       check(f.bond?.arrears&&f.publicCash,'No hay fondos o deuda atrasada.');
       return 'El gobierno pagó '+pay(f,w.day,g.politics.leader)+' UM a los acreedores.';
@@ -147,5 +162,5 @@ globalThis.Credito=(()=>{
     }
     throw Error('Operación desconocida.');
   }
-  return {open,settle,withdraw,resolution,renew,issue,fund,collect,pay,equity,audit,monthly,order};
+  return {taxRoom,open,settle,withdraw,resolution,renew,issue,fund,collect,pay,equity,audit,monthly,order};
 })();

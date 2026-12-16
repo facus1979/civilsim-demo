@@ -24,7 +24,7 @@ globalThis.Mesa=(()=>{
       '<button id="interpret">Interpretar en este equipo</button>'+
       (file?'':'<details><summary>Intérprete externo opcional · OpenRouter</summary>'+
       '<p>Solo al tocar Consultar se envían tu pedido y la instrucción de abajo a OpenRouter y al modelo gratuito seleccionado. No incluyas datos privados.</p>'+
-      '<p>'+Lenguaje.prompt+'</p><p>Tope de gasto USD 0 · quedan '+Lenguaje.remaining()+' consultas en esta página. Sin reintentos. La clave se borra del campo al enviar o cerrar.</p>'+
+      '<p>'+Lenguaje.prompt+'</p><p>Tope de gasto USD 0 · quedan <span id="quota">'+Lenguaje.remaining()+'</span> consultas en esta página. Sin reintentos. La clave se borra del campo al enviar o cerrar.</p>'+
       '<label>Clave de OpenRouter<input id="providerKey" type="password" autocomplete="off" spellcheck="false"></label>'+
       '<button id="ask">Consultar una vez</button> <button id="abort">Cancelar consulta</button></details>')+
       '</details><div id="draft" role="status" tabindex="-1"></div>';
@@ -38,17 +38,20 @@ globalThis.Mesa=(()=>{
     else html+='<p>Un lote de 1.000 raciones deja 900 al llegar. Cada versión necesita tres votos. Enlaces puede sumar el apoyo de las familias a un pago mayor.</p>'+
       '<label>Contraparte<select id="peer">'+g.econ.routes.map(r=>'<option value="'+r.id+'" '+(selected===r.id?'selected':'')+'>'+name(w,r.id)+' · '+r.path.length+' días de ida</option>').join('')+'</select></label>'+
       compose(false);
-    if(c.treaties?.length)html+=title('Acuerdos y rechazos')+c.treaties.slice(0,6).map(x=>version(w,x)).join('');
+    if(c.treaties?.length)html=(!t?version(w,c.treaties[0]):'')+html+(t?version(w,c.treaties[0]):'')+
+      (c.treaties.length>1?'<details><summary>Acuerdos y rechazos anteriores</summary>'+c.treaties.slice(1).map(x=>version(w,x)).join('')+'</details>':'');
     return html;
   }
   function renderFile(x,day){
     const v=Expediente.view(x,day);
     return title('Siracusa · día '+v.day)+note('Ensayo independiente · Malta pide 12 t de trigo hasta el día 4. El despacho vence el día 5.')+
       v.messages.map((m,i)=>'<p>Día '+(i+1)+' · '+m+'</p>').join('')+
-      (v.messages.length>=3?note('Dos mensajes comparten origen. El tercero requiere verificación.'):'')+
+      (v.messages.length>=3&&!v.docs.length?note('Dos mensajes comparten origen. El tercero requiere verificación.'):'')+
       v.statements.map(a=>'<div class="opinion"><b>'+a.author+' · día '+a.day+'</b><p>Credibilidad '+a.rating.toLowerCase()+' para las 20 t libres. '+a.why+'</p>'+a.proposal+'</div>').join('')+
       (v.result?note(v.result):'')+v.docs.map(a=>'<p>Día '+a.day+' · '+a.text+'</p>').join('')+
-      (v.docs.length?row('Disponibilidad declarada · tres mensajes','1 origen refutado')+row('Trabajo del escribiente',x.work+' jornadas'):'');
+      (v.docs.length?row('Disponibilidad declarada · tres mensajes','1 origen refutado')+row('Trabajo del escribiente',x.work+' jornadas')+
+        row('Comercio · disponibilidad','1 refutación')+row('Abasto · disponibilidad','1 acierto')+
+        row('Conducta del administrador',v.docs.length<2?'Sin determinar':x.hidden?'Omisión documentada':'Aviso posterior'):'');
   }
   function reports(w,g){
     const c=g.civic,x=c.file;
@@ -57,6 +60,7 @@ globalThis.Mesa=(()=>{
     if(x?.docs.length&&!x.probe)html+=act('probe','Investigar qué sabía el administrador · 2 días');
     if(x?.probe>w.day)html+=row('Revisión institucional',date(x.probe));
     if(!x||(w.day>=x.start+5&&!(x.probe>w.day)))html+=act('file',x?'Repetir el ensayo':'Abrir el caso de Siracusa');
+    if(x&&w.day>x.start+2)html+='<details><summary>Consultar qué se sabía el día 3</summary>'+renderFile(x,x.start+2)+'</details>';
     if(c.files?.length)html+='<details><summary>Expedientes cerrados</summary>'+c.files.slice(-4).map(y=>renderFile(y,Math.max(y.start+5,y.probe||0))).join('')+'</details>';
     html+=title('Certificados comerciales');
     if(c.inquiry)html+=note('Esperando al custodio de '+name(w,c.inquiry.id)+' · '+date(c.inquiry.day+2*c.inquiry.delay));
@@ -69,9 +73,12 @@ globalThis.Mesa=(()=>{
     const s=g.social,a=s.person,i=s.idea;
     return title(a.name+' · '+g.politics.block)+row('Casa',a.house)+row('Desde',date(a.from))+
       (a.parent?row('Vínculo hereditario',s.archive.find(p=>p.id===a.parent)?.name??a.parent):'')+
-      (w.game.omni?row('Carácter',a.trait)+row('Reacción actual',Actores.stance(a,w.day))+row('Convicción de rendir cuentas',a.conviction+'/100'):
+      row('Actividad diplomática',s.office.filter(e=>e.to!=null).length+' registros recientes')+
+      (w.game.omni?row('Carácter',a.trait)+row('Reacción actual',Actores.stance(a,w.day))+row('Convicción de rendir cuentas',a.conviction+'/100')+
+        Object.entries(a.trust).map(([id,v])=>row('Confianza personal · '+name(w,+id),v+'/100')).join(''):
         '<p>Conocés los actos públicos. La confianza y las convicciones privadas quedan fuera del informe.</p>')+
-      '<details><summary>Linaje y relevos · '+s.archive.length+'</summary>'+s.archive.map(h=>row(h.name+' · '+h.house,date(h.end))).join('')+'</details>'+
+      '<details><summary>Linaje y relevos · '+s.archive.length+'</summary>'+s.archive.map(h=>row(h.name+' · '+h.house,date(h.end))+
+        (w.game.omni?h.memory.map(m=>'<p>'+date(m.day)+' · '+m.event+'</p>').join(''):'')).join('')+'</details>'+
       title('Juramento del granero')+
       (i?row('Interpretación',i.reading)+row('Ceremonia',i.attendance+' de 100 hogares')+
         (w.game.omni?row('Adhesión / alcance',i.convinced+' / '+i.reach):'')+
@@ -91,17 +98,20 @@ globalThis.Mesa=(()=>{
       '<div class="ledger">'+[['Caja',r.cash],['Crédito',r.loan],['Depósitos',r.deposits],['Patrimonio',r.equity]].map(([k,v])=>'<span>'+k+'<b>'+v+'</b></span>').join('')+'</div>'+
       row('Retiros pendientes',r.pending)+
       act('withdraw','Tramitar retiros por 30 UM','',r.deposits-r.pending<30)+
-      title('Molino · informe de la empresa')+row('Ventas acumuladas',a.turnover)+row('Salarios pendientes',a.wages)+
+      title('Molino · informe de la empresa')+row('Ventas acumuladas',a.turnover)+row('Caja del molino',a.cash)+row('Salarios pendientes',a.wages)+
       row('Capital e intereses exigibles',a.principal+a.interest)+row('Pagado al banco',a.paid)+
       (a.impaired?note('Crédito dado de baja. Se mantiene el reclamo legal.'):a.arrears?
         act('loss','Dictaminar pérdida sin recupero · requiere mayoría'):act('renew','Evaluar otro préstamo de 100 UM','',!!a.principal))+
       title('Tesoro · deuda pública')+row('Caja para vencimientos',f.publicCash)+
       (d?row('Autorizó',d.leader)+row('Vencimiento',date(d.due))+row(d.arrears?'En mora':'Por pagar',d.principal+d.interest)+
         note(d.funded?'Se transfirieron 12 UM a cuatro hogares.':'La próxima rueda usará crédito en lugar del tributo.')+
-        act('collect','Retener hasta 8 UM de salarios','',!d.funded||!a.workers)+
+        act('collect','Retener hasta 8 UM de salarios','',!d.funded||!a.workers||f.publicCash>=d.principal+d.interest)+
+        act('profitTax','Gravar caja libre del molino · '+Credito.taxRoom(f)+' UM · −1 de apoyo','',!Credito.taxRoom(f))+
+        row('Acreedores · saldos de capital',d.claims.join(' / '))+
         (d.arrears?act('repay','Pagar saldo vencido','',!f.publicCash):''):
         '<p>Seis hogares pueden prestar dos UM cada uno para una transferencia anticipada. Se deben 13 al mes siguiente de la compra. La caja disponible se aplica al vencer.</p>'+
         act('bond','Solicitar 12 UM para la próxima ronda'))+
+      (f.businessTaxes||[]).slice(-4).map(x=>row(date(x.day)+' · '+x.leader,'Molino aportó '+x.amount)).join('')+
       f.history.concat(d||[]).slice(-5).flatMap(x=>x.payments).map(p=>row(date(p.day)+' · '+p.leader,'Pagó '+p.cash)).join('');
   }
   function pending(w,g,kind){
@@ -133,7 +143,9 @@ globalThis.Mesa=(()=>{
       if(!window.isSecureContext)return status('El proveedor requiere una conexión segura.');
       const token=document.createElement('p');token.textContent='Consultando una vez…';box.replaceChildren(token);
       try{
-        const result=await Lenguaje.suggest(field.value,key);
+        const request=Lenguaje.suggest(field.value,key);
+        $('quota').textContent=Lenguaje.remaining();
+        const result=await request;
         if(token.isConnected)preview(result);
       }catch(err){if(token.isConnected)status(err.message)}
     };

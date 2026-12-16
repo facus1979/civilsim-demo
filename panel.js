@@ -95,6 +95,7 @@ globalThis.PanelGobierno=(()=>{
     $('indicators').innerHTML=[['Reserva',days+(days===1?' día':' días')],['Apoyo',c.support+' %'],['Tesoro',c.treasury],['Sesiones',Math.max(0,gov.capacity(g)-c.sessions)+' / '+gov.capacity(g)]]
       .map(([key,x])=>'<div><b>'+x+'</b>'+key+'</div>').join('');
     $('decision').textContent=c.last;
+    $('council').querySelector('small').textContent=Actores.active(w)?'Gobierno · MVP 2':'Gobierno · MVP 1';
     const pending=game.pending;
     $('domains').hidden=!!pending||!!game.exile;
     const modern=Actores.active(w);
