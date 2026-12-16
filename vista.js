@@ -194,7 +194,7 @@
       '<span><i class="dot wet"></i>Sin sequía</span><span><i class="dot dry"></i>En sequía</span>',
       'Rutas terrestres · Verde, selección · Ámbar, carga en viaje · Rombo, sin ruta',
       '<span><i class="dot"></i>Consejo</span><span><i class="dot wet"></i>Asamblea</span><span><i class="dot crown"></i>Jefatura</span>'][$('layer').selectedIndex];
-    if(world&&[5,6].includes($('layer').selectedIndex))setView($('layer').selectedIndex===5?'trade':'polity');
+    if(world)setView(layerView());
     draw();
   };
   function select(id) {
@@ -246,7 +246,7 @@
       html+='<h3>Contactos y rutas</h3><p>La cobertura corresponde al último informe recibido y puede haber cambiado.</p>';
       for(const r of e.routes){
         const news=e.news[r.id];
-        html+=route(r.id,r.path.length-1+' tramos ·')+
+        html+=route(r.id,r.path.length===2?'1 tramo ·':(r.path.length-1)+' tramos ·')+
           '<div class="muted">'+(g.politics.bans[r.id]>day?'Suspendida hasta '+sim.label(g.politics.bans[r.id]):
           news?news.days+' días al '+sim.label(news.day)+' · recibido el '+sim.label(news.due):'Sin informe')+'</div>';
       }
@@ -302,6 +302,9 @@
     $('seedLabel').textContent='0E · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
     draw();
   }
+  function layerView(){
+    return ['base','base','base','base','base','trade','polity'][$('layer').selectedIndex];
+  }
   function setView(name){
     view=name;
     for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===name));
@@ -335,19 +338,24 @@
     }else Object.assign(world,data);
     if(data.cells || $('place').options.length!==world.groups.length+1)
       $('place').replaceChildren(new Option('Elegir comunidad…',''),...world.groups.map(g=>new Option(g.name,g.id)));
-    busy=false;controls();render();
+    busy=false;controls();
+    if(data.cells)setView(layerView());else render();
     if(save)persist();
   }
-  function start(options,save=true){
+  function start(options,save=true,message=''){
     running=false;busy=true;controls();worker?.terminate();selected=options.selected;
     fallback=false;
+    function ready(data){
+      receive(data,save);
+      if(message&&!blocked)$('save').textContent=message;
+    }
     function local(){
       fallback=true;
       try{
-        if(options.point)return receive(lab.restore(options.point,coasts),save);
+        if(options.point)return ready(lab.restore(options.point,coasts));
         const state=sim.create(options.seed,coasts,options.large,options.stress);
         state.anchor=options.anchor;
-        receive(sim.advance(state,options.day),save);
+        ready(sim.advance(state,options.day));
       }catch(err){halt(err.message)}
     }
     if(location.protocol==='file:'||!window.Worker)return local();
@@ -356,7 +364,8 @@
       let initialized=false;
       worker.onmessage=e=>{
         if(e.data.error){worker.terminate();fallback=true;halt(e.data.error);return}
-        receive(e.data,initialized||save);initialized=true;
+        if(initialized)receive(e.data);else ready(e.data);
+        initialized=true;
       };
       worker.onerror=()=>{
         worker.terminate();
@@ -379,6 +388,7 @@
     }else worker.postMessage({unit,years});
   }
   function controls(){
+    $('layer').disabled=!world;
     $('play').disabled=blocked||!world||(busy&&!running);
     $('play').textContent=running?'Ⅱ':'▶';
     $('play').setAttribute('aria-label',running?'Pausar':'Reproducir');
@@ -571,8 +581,8 @@
           if(!raw)continue;
           let point;
           try{point=await lab.unpack(raw)}catch{continue}
-          $('save').textContent=raw===item.raw?'Partida recuperada':'Recuperado el punto anterior · '+sim.label(point.world.day);
-          start({point,selected:point.selected},false);return;
+          const message=raw===item.raw?'Partida recuperada':'Recuperado el punto anterior · '+sim.label(point.world.day);
+          start({point,selected:point.selected},false,message);return;
         }
         blocked=true;$('save').textContent='Autoguardado dañado · se conservó sin cambios';
         start(initial,false);return;
