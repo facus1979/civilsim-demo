@@ -4,20 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#081820">
-  <title>CivilSim · Observador mundial</title>
-  <link rel="stylesheet" href="estilos.css?v=0e1">
+  <title>CivilSim · Gobierno y civilizaciones</title>
+  <link rel="stylesheet" href="estilos.css?v=1a">
   <script defer src="costas.js"></script>
-  <script defer src="comercio.js?v=0e1"></script>
-  <script defer src="sociedad.js?v=0e1"></script>
-  <script defer src="motor.js?v=0e1"></script>
-  <script defer src="laboratorio.js?v=0e1"></script>
-  <script defer src="vista.js?v=0e2"></script>
+  <script defer src="comercio.js?v=1a"></script>
+  <script defer src="sociedad.js?v=1a"></script>
+  <script defer src="motor.js?v=1a"></script>
+  <script defer src="gobierno.js?v=1a"></script>
+  <script defer src="laboratorio.js?v=1a"></script>
+  <script defer src="panel.js?v=1a"></script>
+  <script defer src="vista.js?v=1a"></script>
 </head>
 <body>
 <header>
   <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><ellipse cx="20" cy="20" rx="9" ry="17"/><path d="M3 20h34M6 11q14 5 28 0M6 29q14-5 28 0"/></svg>CivilSim</div>
   <span class="mode">Observador mundial</span>
   <nav>
+    <button id="govern" class="accent" disabled>Gobernar</button>
     <button id="chronicle" disabled>Crónica</button>
     <button id="lab" disabled>Laboratorio</button>
     <button id="saves" disabled>Partidas</button>
@@ -47,8 +50,14 @@
     </div>
   </section>
   <aside>
+    <section id="office" hidden>
+      <small>Tu gobierno</small>
+      <h3 id="officeTitle"></h3>
+      <p id="brief" role="status"></p>
+      <button class="accent" id="officeButton">Tomar decisiones</button>
+    </section>
     <section class="summary">
-      <small>Panorama global</small>
+      <small id="areaLabel">Panorama global</small>
       <div id="stats"></div>
       <div id="flows"></div>
     </section>
@@ -65,7 +74,7 @@
     </section>
   </aside>
 </main>
-<footer><span id="seedLabel">CivilSim · 0E</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
+<footer><span id="seedLabel">CivilSim · MVP 1</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
 <dialog id="timeline" class="wide">
   <small>Archivo del mundo</small><h2>Crónica</h2>
   <div class="inline"><select id="scope" aria-label="Alcance"><option>Comunidad elegida</option><option>Todo el mundo</option></select>
@@ -94,9 +103,23 @@
   <p role="status" id="notice"></p>
   <div class="actions"><button data-close>Volver al mapa</button></div>
 </dialog>
+<dialog id="council" class="wide" aria-labelledby="seat">
+  <div class="cabhead"><small>Gobierno · MVP 1</small><button data-close aria-label="Cerrar gobierno">×</button></div>
+  <h2 id="seat"></h2>
+  <div id="indicators"></div>
+  <div id="decision" role="status"></div>
+  <div id="domains"></div>
+  <div id="policy"></div>
+  <div id="modes"></div>
+  <div class="actions"><button data-close>Volver al mapa</button><button id="turn" class="accent">Avanzar un mes</button></div>
+</dialog>
 <dialog id="setup">
   <form id="restart">
-    <small>Observador · 3000 a. C.</small><h2>Nueva simulación</h2>
+    <small>CivilSim · 3000 a. C.</small><h2>Nueva simulación</h2>
+    <label>Modo de juego<select id="mode"><option value="campaign">Campaña</option><option value="sandbox">Sandbox</option><option value="">Observador mundial</option></select></label>
+    <p class="note" id="modeDescription"></p>
+    <label id="societyField">Sociedad inicial<select id="society"></select></label>
+    <p id="preview"></p>
     <label>Semilla <input id="seed" type="number" min="0" max="4294967295" required></label>
     <label>Escala <select id="size"><option value="base">5.000 territorios · 100 comunidades</option><option value="large">10.000 territorios · 200 comunidades</option></select></label>
     <label>Clima inicial <select id="climate"><option value="base">Variación natural</option><option value="dry">Sequía en Baja Mesopotamia · 3 meses</option></select></label>
@@ -105,7 +128,9 @@
   </form>
 </dialog>
 <dialog id="help">
-  <small>Observador 0E</small><h2>Un mundo en movimiento</h2>
+  <small>MVP 1</small><h2>Un mundo en movimiento</h2>
+  <p>Para jugar, elegí un grupo en el mapa y tocá Gobernar. La campaña empieza en 3000 a. C. con información local. Sandbox permite cambiar de sociedad al avanzar el tiempo. En el observador todas las decisiones son autónomas.</p>
+  <p>En Gobierno, entrá en Hacienda, cobrá tres bienes y usalos para construir un canal en Obras. Cada medida ocupa una sesión. Al avanzar el mes se habilitan nuevas sesiones según la población adulta. Revisá compromisos y resultados en Mandato.</p>
   <p>Elegí una comunidad y avanzá un mes. Todas revisan cuántas jornadas dedicar al alimento, incluso lejos de la cámara. Los puntos ámbar indican menos de 30 días de reserva.</p>
   <p>Arrastrá el mapa y usá la rueda o los botones para acercarte. También podés elegir una comunidad o ingresar el número de territorio. Seleccioná un vecino para recorrer la región.</p>
   <p>Para comparar, usá la semilla 1979 en escala base. Avanzá tres meses y revisá la cosecha de Baja Mesopotamia. Repetí con sequía desde Nueva simulación.</p>

@@ -58,7 +58,7 @@ globalThis.Intercambio=(()=>{
     for(const g of sorted){
       if(!g.people)continue;
       const e=g.econ,days=g.stock/g.people;
-      const made=Math.floor((g.adults-g.plan.workers)/25);
+      const made=Math.floor((g.adults-g.plan.workers-(g.civic?Gobierno.effects(g).busy:0))/25);
       e.made+=made;e.goods+=made;
       const routes=e.routes.filter(r=>byId.get(r.id).people>0);
       if(!routes.length){e.reason='Sin conexión terrestre con otro grupo activo';continue}

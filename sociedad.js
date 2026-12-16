@@ -101,7 +101,7 @@ globalThis.Sociedades=(()=>{
       s.project={id,cycles:0,from:news[0]?.from??null,started:w.day};
     }
     const project=s.project;
-    if(!project || g.adults-g.plan.workers<2 || g.econ.goods-g.econ.held<1)return;
+    if(!project || g.adults-g.plan.workers-(g.civic?Gobierno.effects(g).busy:0)<2 || g.econ.goods-g.econ.held<1)return;
     // Un bien de práctica y dos jornadas de trabajo por ciclo.
     g.econ.goods--;g.econ.used++;s.attempts++;
     const success=CivilSim.random(w.seed+180,g.id,w.day)<(project.from===null?.58:.85);

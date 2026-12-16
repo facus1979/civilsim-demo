@@ -1,0 +1,135 @@
+'use strict';
+globalThis.PanelGobierno=(()=>{
+  const $=id=>document.getElementById(id),gov=Gobierno;
+  const date=CivilSim.label,fmt=n=>n.toLocaleString('es-AR');
+  const row=(name,v)=>'<div class="row"><span>'+name+'</span><b>'+v+'</b></div>';
+  const note=text=>'<div class="note">'+text+'</div>';
+  const action=(type,text,value='',off=false)=>'<button class="choice" data-do="'+type+'" data-arg="'+value+'" '+(off?'disabled':'')+'>'+text+'</button>';
+  const name=(w,id)=>gov.find(w,id)?.name??'Sin contacto';
+  const titles=['Consejo','Hacienda','Obras','Diplomacia','Mandato'];
+  let tab=0,world,selected,submit,locked=false;
+  function showPending(w,g){
+    const q=w.game.pending,c=g.civic;
+    if(q.kind==='counter'){
+      return '<h3>Contraoferta de '+name(w,c.envoy.to)+'</h3><p>Piden dos bienes por mil raciones. Ya se reservó uno. Se revisará la disponibilidad antes de despachar.</p>'+
+        action('reply','Aceptar por dos bienes',1,gov.available(g)<1)+action('reply','Retirar la oferta',0);
+    }
+    if(q.choices.length)return '<h3>Continuidad de la sociedad</h3><p>Elegí una única trayectoria vinculada. Los depósitos y los contratos quedan con sus titulares.</p>'+
+      q.choices.map(id=>action('choose','Continuar con '+name(w,id),id)).join('');
+    return q.kind==='exception'?'<h3>La delegación llegó a su límite</h3><p>Quedan menos de 15 días de alimento y el tesoro está vacío.</p>'+action('continue','Retomar la decisión'):
+      '<h3>Relevo de autoridad</h3><p>'+g.politics.leader+' asume el gobierno. Se conservan las leyes, obras y obligaciones. Revisá el balance del mandato anterior al asumir.</p>'+action('continue','Asumir el nuevo mandato');
+  }
+  function cabinet(w,g){
+    const c=g.civic,p=g.politics;
+    const forecast=gov.days(g)<30?'La reserva es baja. Protegerla limita las exportaciones.':'Una reserva más baja habilita mayores ventas si llegan pedidos.';
+    return '<h3>Política de reservas</h3>'+row('Protección vigente',p.reserve+' días')+
+      row('Familias · Comercio · Reserva',p.seats.join(' / '))+
+      '<p>'+forecast+' '+(p.regime==='Jefatura hereditaria'?'La jefatura puede actuar sin mayoría. Pierde apoyo si lo hace.':'Necesitás tres de cinco votos.')+'</p>'+
+      [35,55,75].map((v,i)=>action('reserve',['Abrir el comercio','Equilibrar','Proteger el consumo'][i]+' · '+v+' días · '+Math.min(5,gov.seats(g,v===35?'open':'protect'))+'/5',v,c.law===v)).join('')+
+      '<h3>Gabinete</h3><p>Delegar sustituye la regla de reserva hasta el relevo o una crisis sin fondos. El asesor de Enlaces puede sumar un voto para abrir el comercio.</p>'+
+      gov.offices.map((x,i)=>action('cabinet',(i===c.cabinet?'En funciones · ':'Designar · ')+x+' · '+[70,45,60][i]+' días',i,i===c.cabinet)).join('')+
+      action('delegate',c.delegate?'Recuperar la decisión':'Delegar reservas · 1 bien','',!c.delegate&&!c.treasury);
+  }
+  function finance(w,g){
+    const c=g.civic,m=c.money;
+    return '<h3>Propiedad y tributos</h3>'+row('Bienes locales libres',fmt(gov.available(g)))+row('Apartados para pagos',fmt(g.econ.held))+
+      row('Tributo trimestral',c.tax)+row('Recaudado / gastado',c.collected+' / '+c.spent)+
+      '<p>El tributo pasa bienes de la comunidad al tesoro. Se cobra ahora y al inicio de cada trimestre. La recaudación reduce el apoyo.</p>'+
+      [1,2,3].map(n=>action('levy','Cobrar '+n+(n===1?' bien':' bienes')+' · −'+Math.ceil(n/2)+' de apoyo',n,gov.available(g)<n||c.levied>w.day)).join('')+
+      (c.tax?action('stopTax','Suspender el tributo'):'')+
+      '<h3>Mercado monetario</h3>'+(m?'<p>Diez hogares compran hasta dos sacos cada uno. El productor conserva el remanente. Con redistribución, seis hogares aportan 2 UM y cuatro reciben 3 UM.</p>'+
+        (m.last?row('Última ronda',date(m.last.day))+row('Precio por saco',m.last.price+' UM')+
+          row('Ventas / oferta',m.last.sold+' / '+m.last.stock)+row('Cobro privado',m.last.receipts+' UM')+
+          row('Cobertura de menores ingresos',m.last.poor+' de 8')+row('Necesidad sin cubrir',m.last.unmet)+
+          row('Tributo transferido',m.last.tax+' UM'):'<p>Primera ronda al abrir el próximo mes.</p>')+
+        ['none','early','late'].map((x,i)=>action('subsidy',(m.policy===x?'Vigente · ':'')+['Sin subsidio','Transferir antes de comprar','Transferir después del cierre'][i],x,x===m.policy)).join(''):
+        '<p>La apertura requiere dos bienes públicos, un contacto, veinte habitantes y tres apoyos. La moneda local convive con el trueque exterior.</p>'+
+        action('coin','Proponer mercado · '+gov.seats(g,'coin')+'/5 apoyos','',c.treasury<2||!g.econ.routes.length||g.people<20));
+  }
+  function projects(w,g){
+    const c=g.civic,q=c.project;
+    return '<h3>Trabajo y desarrollo</h3>'+row('Adultos',fmt(g.adults))+row('Trabajo en alimentos',fmt(g.plan.workers))+
+      row('Obras / atención',c.work+' / '+c.services)+row('Canales terminados',c.water+' de 3')+
+      (q?note(q.title+' · '+q.remaining+' meses de trabajo pendientes. Inició '+q.author+'.'):
+      '<p>Cada proyecto ocupa diez adultos desde el próximo mes. Los canales mejoran el rendimiento y el taller incorpora la próxima práctica disponible.</p>'+
+      action('canal','Construir canal · 3 bienes · 3 meses','',c.treasury<3||c.water>=3)+
+      action('school','Abrir taller · 2 bienes · 2 meses','',c.treasury<2))+
+      '<h3>Atención comunitaria</h3><p>Cuatro adultos y un bien público por mes. Suma dos puntos de apoyo cuando hay personal y fondos.</p>'+
+      row('Atenciones acumuladas',c.served)+action('care',c.care?'Suspender atención':'Habilitar atención')+
+      '<h3>Verificación del depósito</h3>'+
+      (c.review?note(date(c.review.day)+' · '+fmt(c.review.amount)+' raciones exportables con '+c.review.law+' días protegidos.'):'')+
+      (c.audit?'<p>Informe previsto para el '+date(c.audit.due)+'</p>':action('audit','Verificar existencias · 1 bien · 2 días','',!c.treasury));
+  }
+  function diplomacy(w,g){
+    const e=g.civic.envoy;
+    if(e)return '<h3>'+name(w,e.to)+'</h3>'+row('Garantía',e.limit)+row('Próxima noticia',date(e.due))+
+      note(e.stage==='accepted'?'Se aceptó la contrapropuesta.':'Esperando respuesta. El pago sigue reservado.');
+    return '<h3>Negociar abastecimiento</h3><p>Ofrecé un bien local por mil raciones. Si aceptan, viajan 900 netas. La otra parte puede rechazar o pedir dos bienes. La delegación rechaza sobrecostos.</p>'+
+      row('Bienes disponibles',gov.available(g))+
+      (g.econ.routes.length?g.econ.routes.map(r=>{
+        const report=g.econ.news[r.id],closed=g.politics.bans[r.id]>w.day;
+        return '<div class="peer">'+action('offer',(closed?'Ruta suspendida · ':'Ofertar a ')+name(w,r.id),r.id,closed||!gov.available(g))+
+          '<p>'+(report?report.days+' días de reserva al '+date(report.day):'Sin informe de reservas')+' · Respuesta en '+2*r.path.length+' días</p></div>';
+      }).join(''):'<p>Sin contactos terrestres. El aislamiento limita los acuerdos.</p>');
+  }
+  function mandate(w,g){
+    const c=g.civic,t=c.term,current=gov.score(g);
+    return '<h3>'+t.leader+' · '+g.politics.regime+'</h3>'+row('Inicio',date(t.start))+row('Revisión',date(t.due))+
+      row('Relevo previsto',date(g.politics.until))+row('Avance actual',current.total+' %')+
+      (t.result?row('Al vencimiento',t.result.total+' %'):'<p>Podés priorizar una meta. Pesará tres veces más que las demás. El cambio queda registrado.</p>')+
+      gov.goals.map((goal,i)=>'<p>'+gov.areas[i]+' · '+Math.round(100*current.progress[i])+' %</p>'+
+        action('priority',goal+' · peso '+t.priorities[i],i,!!t.result||t.priorities[i]===3)).join('')+
+      t.changes.map(x=>'<p>'+date(x.day)+' · '+x.author+' · '+x.reason+' · '+x.old.join('/')+' → '+x.current.join('/')+'</p>').join('')+
+      '<h3>Mandatos anteriores</h3>'+(c.terms.slice().reverse().map(x=>'<details><summary>'+x.leader+' · '+date(x.end)+'</summary>'+
+        row('Al vencimiento / al salir',x.result.total+' % / '+x.final.total+' %')+row('Variación de población',fmt(x.people))+
+        row('Raciones sin cubrir',fmt(x.gap))+row('Intercambio en raciones',fmt(x.exchanged))+
+        row('Gasto en bienes',fmt(x.cost))+row('Apoyo inicial / final',x.support+' / '+x.approval)+'</details>').join('')||'<p>Primer mandato.</p>');
+  }
+  function render(){
+    const w=world,game=w.game,g=gov.home(w),c=g.civic;
+    $('seat').textContent=g.name+' · '+date(w.day);
+    $('indicators').innerHTML=[['Reserva',gov.days(g)+' días'],['Apoyo',c.support+' %'],['Tesoro',c.treasury],['Sesiones',Math.max(0,gov.capacity(g)-c.sessions)+' / '+gov.capacity(g)]]
+      .map(([key,x])=>'<div><b>'+x+'</b>'+key+'</div>').join('');
+    $('decision').textContent=c.last;
+    const pending=game.pending;
+    $('domains').hidden=!!pending||!!game.exile;
+    $('domains').innerHTML=titles.map((name,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+name+'</button>').join('');
+    let body;
+    if(pending)body=showPending(w,g);
+    else if(game.exile)body=note('La representación quedó sin territorio. El mundo sigue hasta recuperar contacto con una continuadora.');
+    else if(c.caretaker&&tab!==4)body=note('El consejo tiene el control efectivo. Necesitás recuperar 40 de apoyo al abrir el mes.')+action('petition','Solicitar una audiencia · +5 de apoyo','',c.appealed);
+    else body=[cabinet,finance,projects,diplomacy,mandate][tab](w,g);
+    const full=c.sessions>=gov.capacity(g)&&!pending;
+    $('policy').innerHTML=(full?note('Sin sesiones disponibles. Avanzá al próximo mes.'):'')+body;
+    if(full||locked)for(const b of $('policy').querySelectorAll('button'))b.disabled=true;
+    $('modes').innerHTML=game.mode==='sandbox'&&!pending?
+      action('vision',game.omni?'Usar información local':'Ver el mundo completo')+
+      (game.omni&&selected!==g.id&&gov.find(w,selected)?.people?action('switch','Pasar a '+name(w,selected),selected,game.lastSwap===w.day||!!c.envoy):''):'';
+    $('turn').disabled=locked||!!pending;
+  }
+  function update(w,id,busy){
+    world=w;selected=id;locked=busy;
+    const game=w.game,g=gov.home(w),playing=game&&!game.ended;
+    $('govern').textContent=playing?(game.pending?'Resolver':'Gobierno'):'Gobernar';
+    document.querySelector('.mode').textContent=playing?(game.mode==='campaign'?'Campaña':'Sandbox')+' · '+g.name:'Observador mundial';
+    $('office').hidden=!playing;
+    if(!playing){if($('council').open)$('council').close();return}
+    $('officeTitle').textContent=g.name+' · '+g.politics.leader;
+    $('brief').textContent=game.pending?'Decisión pendiente. El tiempo está en pausa.':g.civic.last;
+    $('officeButton').textContent=game.pending?'Resolver ahora':'Tomar decisiones';
+    $('officeButton').disabled=busy;
+    if($('council').open)render();
+  }
+  function open(onCommand,initial=0){
+    submit=onCommand;tab=initial;render();$('council').showModal();
+  }
+  $('council').onclick=e=>{
+    const d=e.target.dataset;
+    if(d.tab!==undefined){tab=Number(d.tab);render();$('policy').scrollTop=0}
+    if(d.do&&!locked){
+      const value=d.arg===''?null:/^\d+$/.test(d.arg)?Number(d.arg):d.arg;
+      locked=true;render();submit(d.do,value);
+    }
+  };
+  return {open,update,error:text=>{locked=false;render();$('decision').textContent=text}};
+})();

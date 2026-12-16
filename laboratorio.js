@@ -5,7 +5,14 @@ globalThis.Laboratorio=(()=>{
     const errors=[];
     let food=0,people=0,goods=0,payments=0;
     for(const g of w.groups){
-      const e=g.econ;
+      const e=g.econ,c=g.civic;
+      if(c){
+        payments-=c.envoy?.limit??0;
+        const sale=c.money?.last;
+        if(c.collected!==c.spent+c.treasury||c.treasury<0||c.collected>e.used||
+          (sale&&(sale.cash+sale.receipts+sale.treasury!==144||sale.left+sale.sold!==sale.stock)))
+          errors.push('Tesorería · '+g.name);
+      }
       if(g.people!==g.children+g.adults+g.elders ||
         g.people!==g.initialPeople+g.births-g.deaths+g.immigrants-g.emigrants ||
         g.stock!==g.initial+g.produced+g.received+e.bought-g.sent-e.sold-g.consumed ||
@@ -60,14 +67,15 @@ globalThis.Laboratorio=(()=>{
   }
   // La geometría es inmutable para esta versión. Se reconstruye con el perfil inicial.
   function state(w) {
-    const {cells,...mutable}=w;
-    if(mutable.anchor===undefined)delete mutable.anchor;
+    const {cells,anchor,...mutable}=w;
+    if(anchor!==undefined)mutable.anchor=anchor;
+
     return mutable;
   }
   function checkpoint(w,selected) {
     const errors=audit(w);
     if(errors.length)throw Error(errors.join(' · '));
-    return {version,phase,selected,world:state(w)};
+    return {version:w.game?'CivilSim/1.0':version,phase:w.game?.pending?'consulta':phase,selected,world:state(w)};
   }
   async function checksum(body){
     const bytes=new TextEncoder().encode(body);
@@ -78,11 +86,31 @@ globalThis.Laboratorio=(()=>{
     const body=JSON.stringify(save);
     return JSON.stringify({body,hash:await checksum(body)});
   }
+  async function portable(w,selected){
+    const point=checkpoint(w,selected);
+    if(!w.game)return pack(point);
+    const {seed,day,stress,large,anchor}=w;
+    const {mode,origin,actions}=w.game;
+    // El intercambio de archivos lleva las órdenes, sin exponer depósitos ni informes ajenos.
+    const fingerprint=await checksum(JSON.stringify(point.world));
+    return pack({...point,world:{seed,day,stress,large,anchor,game:{mode,origin,actions}},fingerprint});
+  }
   async function unpack(raw){
     const data=JSON.parse(raw);
     if(typeof data?.body!=='string'||await checksum(data.body)!==data.hash)throw Error('Archivo incompleto o alterado');
     const point=JSON.parse(data.body);
-    if(point.version!==version||point.phase!==phase)throw Error('Formato de partida incompatible');
+    if(point.fingerprint){
+      const {world:w}=point;
+      if(!w?.game||typeof point.fingerprint!=='string'||point.version!=='CivilSim/1.0'||
+         !Number.isInteger(w.seed)||w.seed<0||w.seed>4294967295||
+         !Number.isInteger(w.day)||w.day<0||w.day>3652500||typeof w.large!=='boolean'||typeof w.stress!=='boolean'||
+         !Array.isArray(w.game.actions)||w.game.actions.length>100000||
+         w.game.actions.some(a=>!Number.isInteger(a.day)||a.day<0||a.day>w.day)||
+         (w.anchor!==undefined&&(!Number.isInteger(w.anchor)||w.anchor<1||w.anchor>31))||
+         !Number.isInteger(point.selected)||point.selected<0||point.selected>=(w.large?10000:5000))throw Error('Registro de órdenes inválido');
+      return point;
+    }
+    if(point.version!==(point.world?.game?'CivilSim/1.0':version)||point.phase!==(point.world?.game?.pending?'consulta':phase))throw Error('Formato de partida incompatible');
     const w=point.world;
     if(!Number.isInteger(w.seed)||w.seed<0||w.seed>4294967295||typeof w.large!=='boolean'||
       typeof w.stress!=='boolean'||!Number.isInteger(w.day)||w.day<0||!Number.isFinite(+CivilSim.dateAt(w.day))||
@@ -93,6 +121,13 @@ globalThis.Laboratorio=(()=>{
   }
   function restore(point,coasts,verify=false) {
     const source=point.world;
+    if(verify&&source.game){
+      if(source.day>3652500||source.game.actions.length>100000)throw Error('La partida supera el límite de verificación');
+      const rebuilt=Gobierno.replay(source,coasts);
+      if(point.fingerprint)return rebuilt;
+      if(JSON.stringify(state(rebuilt))!==JSON.stringify(state(source)))throw Error('Las decisiones no reproducen la partida');
+      return rebuilt;
+    }
     const initial=CivilSim.create(source.seed,coasts,source.large,source.stress);
     if(verify){
       // Un archivo externo no introduce textos, eventos ni reglas en el mundo.
@@ -134,5 +169,10 @@ globalThis.Laboratorio=(()=>{
       tx.onabort=()=>reject(Error(stale?'Hay otra revisión abierta. Recargá para continuar.':'No se pudo guardar. Exportá tu avance.'));
     });
   }
-  return {audit,metrics,run,state,checkpoint,pack,unpack,restore,database,read,write};
+  async function verifyCopy(point,copy){
+    if(point.fingerprint&&await checksum(JSON.stringify(state(copy)))!==point.fingerprint)
+      throw Error('Las órdenes no reproducen el estado exportado');
+    return copy;
+  }
+  return {audit,metrics,run,state,checkpoint,pack,unpack,restore,database,read,write,portable,verifyCopy};
 })();

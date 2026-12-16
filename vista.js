@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=0e1';
+  const lab=Laboratorio,workerURL='trabajador.js?v=1a';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   const fmt=n=>n.toLocaleString('es-AR');
   const stockDays=g=>g.people?Math.floor(g.stock/g.people):0;
@@ -10,6 +10,29 @@
   let world, selected, running=false, busy=true, worker, fallback=false;
   let width,height,scale,zoom=1, cx=180,cy=90,drag;
   let oldLayers;
+  const gov=Gobierno,panel=PanelGobierno;
+  const limited=()=>world&&gov.limited(world);
+  const foreign=id=>limited()&&id!==world.game.active;
+  const roster=()=>!limited()?world.groups:world.groups.filter(g=>!foreign(g.id)||gov.home(world).econ.routes.some(r=>r.id===g.id));
+  const known=id=>roster().find(g=>g.id===id);
+  function doAction(type,value){
+    if(blocked||busy)return;
+    const action={day:world.day,actor:world.game.active,sequence:world.game.actions.length,type,value};
+    busy=true;controls();
+    if(fallback){
+      try{gov.command(world,action);receive(lab.state(world))}
+      catch(err){busy=false;controls();panel.error(err.message)}
+    }else worker.postMessage({action});
+  }
+  function openGovernment(){
+    if(!world||busy||blocked)return;
+    pause();
+    if(!world.game||world.game.ended)return setup('campaign');
+    panel.open(doAction);
+  }
+  $('govern').onclick=$('officeButton').onclick=openGovernment;
+  $('turn').onclick=()=>{if(!busy)step('month')};
+
   const offsetX=()=>width/2-cx*scale, offsetY=()=>height/2-cy*scale;
   const point=c=>[c.x*scale+offsetX(),c.y*scale+offsetY()];
   const screenToWorld=(x,y)=>({x:(x-offsetX())/scale,y:(y-offsetY())/scale});
@@ -91,22 +114,27 @@
           path[jump?'moveTo':'lineTo'](...point(cell));
         });
       };
-      for(const g of world.groups)for(const r of g.econ.routes)if(g.id<r.id)
+      for(const g of roster())for(const r of g.econ.routes)if(limited()?!foreign(g.id):g.id<r.id)
         line([r.id,g.id].includes(selected)?selectedLinks:links,r.path);
-      for(const c of world.market.cargo)line(cargo,c.path);
+      for(const c of world.market.cargo)if(!foreign(c.from)||!foreign(c.to))line(cargo,c.path);
       for(const [path,color,size] of [[links,'#c5ebe75c',1],[selectedLinks,'#8bf5d4',2],[cargo,'#ffbf65',3]]){
         ctx.strokeStyle=color;ctx.lineWidth=size;ctx.stroke(path);
       }
     }
     for(const t of world.trips) {
+      if(foreign(t.from)&&foreign(t.to))continue;
       const a=world.cells[t.from],b=world.cells[t.to];
       if(Math.abs(a.x-b.x)>180)continue;
       ctx.beginPath();ctx.moveTo(...point(a));ctx.lineTo(...point(b));
       ctx.strokeStyle='#fff4be';ctx.lineWidth=2;ctx.stroke();
     }
-    for(const group of world.groups) {
-      if(!group.people)continue;
+    for(const group of roster()) {
+      if(!group.people&&!foreign(group.id))continue;
       const [x,y]=point(world.cells[group.id]);
+      if(foreign(group.id)){
+        ctx.beginPath();ctx.rect(x-3,y-3,6,6);ctx.fillStyle='#cee6f3';ctx.fill();
+        ctx.strokeStyle='#062331';ctx.stroke();continue;
+      }
       const warning=layer===4?group.plan.drought:layer===5?!group.econ.routes.length:layer===6?false:stockDays(group)<30;
       const radius=layer===1?2+Math.min(8,stockDays(group)/12):width<500?2.6:3.5;
       ctx.beginPath();
@@ -120,7 +148,7 @@
       }
       ctx.strokeStyle='#05232c';ctx.lineWidth=1.2;ctx.stroke();
     }
-    const [x,y]=point(world.cells[selected]), g=world.groups.find(g=>g.id===selected);
+    const [x,y]=point(world.cells[selected]), g=known(selected);
     if(x<0||x>width||y<0||y>height)return;
     ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.strokeStyle='#ecfff7';ctx.lineWidth=1.6;ctx.stroke();
     ctx.font='bold 12px system-ui';
@@ -140,8 +168,8 @@
     if(!world)return;
     const pos=screenToWorld(x,y);
     let closest=null,limit=100;
-    for(const g of world.groups) {
-      if(!g.people)continue;
+    for(const g of roster()) {
+      if(!g.people&&!foreign(g.id))continue;
       const [a,b]=point(world.cells[g.id]), dist=(a-x)**2+(b-y)**2;
       if(dist<limit){limit=dist;closest=g.id}
     }
@@ -161,8 +189,8 @@
     } else if(e.pointerType==='mouse') {
       const id=hit(e.offsetX,e.offsetY), tip=$('tip');tip.hidden=id===undefined;
       if(id===undefined)return;
-      const g=world.groups.find(g=>g.id===id);
-      tip.textContent=g?.people?g.name+' · '+stockDays(g)+' días'+(g.plan.drought?' · Sequía':''):label(id)+' · '+world.cells[id].resource;
+      const g=known(id);
+      tip.textContent=foreign(id)?(g?.name??label(id))+' · '+(g?'Contacto':'Sin informe'):g?.people?g.name+' · '+stockDays(g)+' días'+(g.plan.drought?' · Sequía':''):label(id)+' · '+world.cells[id].resource;
       tip.style.left=clamp(e.offsetX+12,0,width-tip.offsetWidth)+'px';
       tip.style.top=Math.max(0,e.offsetY-38)+'px';
     }
@@ -194,6 +222,7 @@
       '<span><i class="dot wet"></i>Sin sequía</span><span><i class="dot dry"></i>En sequía</span>',
       'Rutas terrestres · Verde, selección · Ámbar, carga en viaje · Rombo, sin ruta',
       '<span><i class="dot"></i>Consejo</span><span><i class="dot wet"></i>Asamblea</span><span><i class="dot crown"></i>Jefatura</span>'][$('layer').selectedIndex];
+    if(limited())$('key').textContent='Punto · tu sociedad     □ Contacto conocido';
     if(world)setView(layerView());
     draw();
   };
@@ -204,9 +233,12 @@
   }
   $('place').onchange=e=>{if(e.target.value!=='')select(Number(e.target.value))};
   $('lookup').onsubmit=e=>{e.preventDefault();select(Number($('cell').value)-1)};
-  $('flows').onclick=$('info').onclick=e=>{if(e.target.dataset.id)select(+e.target.dataset.id)};
+  $('flows').onclick=$('info').onclick=e=>{
+    if(e.target.hasAttribute('data-talk')&&!busy&&!blocked){pause();panel.open(doAction,3)}
+    if(e.target.dataset.id)select(+e.target.dataset.id);
+  };
   function route(id,text) {
-    const name=world.groups.find(g=>g.id===id)?.name??label(id);
+    const name=known(id)?.name??label(id);
     return '<button class="route" data-id="'+id+'">'+text+' '+name+' ↗</button>';
   }
   function nextHarvest(day) {
@@ -226,15 +258,28 @@
     const move=world.trips[0]??world.moves[0];
     $('flows').innerHTML='<b>'+fmt(traveling)+'</b> en viaje · <b>'+active.filter(g=>g.plan.drought).length+
       '</b> grupos en sequía'+(move?route(move.to,world.trips.length?'En camino a':'Última llegada a'):'');
-    const g=groups.find(g=>g.id===selected);
+    const g=known(selected);
+    $('areaLabel').textContent=limited()?'Situación local':'Panorama global';
+    if(limited()){
+      const current=gov.home(world);
+      $('stats').innerHTML=[[current.people,'Habitantes'],[current.civic.support+' %','Apoyo'],[current.civic.treasury,'Tesoro']]
+        .map(([n,t])=>'<div><strong>'+fmt(n)+'</strong>'+t+'</div>').join('');
+      $('flows').innerHTML=route(current.id,'Tu sociedad ·');
+    }
+    panel.update(world,selected,busy||blocked);
     $('place').value=g?String(selected):'';
     if(document.activeElement!==$('cell')) $('cell').value=selected+1;
     const info=$('info');
     const expanded=info.querySelector('details')?.open;
     const focused=info.contains(document.activeElement)?document.activeElement:null;
     let html='';
-    $('sections').hidden=!g;
-    if(g&&view==='trade'){
+    $('sections').hidden=!g||!!foreign(selected);
+    if(foreign(selected)){
+      const report=gov.home(world).econ.news[selected];
+      html='<h3>'+(g?.name??label(selected))+'</h3><p>'+(report?report.days+' días de reserva al '+sim.label(report.day)+' · Informe recibido el '+sim.label(report.due):'Sin información local disponible.')+'</p>';
+      if(g)html+='<button data-talk class="route">Negociar abastecimiento</button>';
+      html+=route(world.game.active,'Volver a');
+    }else if(g&&view==='trade'){
       const e=g.econ;
       html='<h3>Intercambio en especie</h3><div class="note">'+e.reason+'</div>'+
         row('Bienes de trueque',fmt(e.goods))+row('Comprometidos',fmt(e.held))+
@@ -294,12 +339,12 @@
         '<p>Últimas decisiones · jornadas para alimento</p>'+g.history.map(p=>row(sim.label(p.day),p.effort+' %')).join('')+'</details>';
     } else html+='<p>Territorio sin asentamiento.</p>';
     const incoming=world.trips.find(t=>t.to===selected);
-    if(incoming) html+='<p>Se esperan '+fmt(incoming.people)+' personas el '+sim.label(incoming.arrival)+' Quedan '+fmt(incoming.stock)+' raciones en viaje.</p>'+route(incoming.from,'Origen ·');
-    html+='<h3>'+label(selected)+'</h3>'+row(cell.land?'Tierra · recurso':'Agua · recurso',cell.resource)+
+    if(incoming&&(!foreign(incoming.from)||!foreign(incoming.to))) html+='<p>Se esperan '+fmt(incoming.people)+' personas el '+sim.label(incoming.arrival)+' Quedan '+fmt(incoming.stock)+' raciones en viaje.</p>'+route(incoming.from,'Origen ·');
+    html+='<h3>'+label(selected)+'</h3>'+row(cell.land?'Tierra · recurso':'Agua · recurso',foreign(selected)?'Sin informe':cell.resource)+
       '<div class="muted">Vecinos</div><div class="neighbors">'+cell.neighbors.map(n=>'<button data-id="'+n+'">'+(n+1)+'</button>').join('')+'</div>';
     info.innerHTML=html;
     if(focused) info.querySelector(focused.dataset.id?'button[data-id="'+focused.dataset.id+'"]':'summary')?.focus({preventScroll:true});
-    $('seedLabel').textContent='0E · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
+    $('seedLabel').textContent='MVP 1 · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
     draw();
   }
   function layerView(){
@@ -330,16 +375,24 @@
     }).catch(err=>halt(err.message));
   }
   function receive(data,save=true){
+    const former=world?.game?.active,wasLimited=limited();
     if(data.error){busy=false;pause();$('save').textContent=data.error;return}
     if(data.cells) {
       world=data;oldLayers=null;zoom=1;
       if(!world.cells[selected])selected=world.focus;
       $('cell').max=world.cells.length;
     }else Object.assign(world,data);
-    if(data.cells || $('place').options.length!==world.groups.length+1)
-      $('place').replaceChildren(new Option('Elegir comunidad…',''),...world.groups.map(g=>new Option(g.name,g.id)));
+    if(world.game?.pending)running=false;
+    if(world.game&&!data.cells&&former!==world.game.active)selected=world.game.active;
+    if(limited()&&!known(selected))selected=world.game.active;
+    const choices=roster();
+    if(data.cells||former!==world.game?.active||wasLimited!==limited()||$('place').options.length!==choices.length+1)
+      $('place').replaceChildren(new Option('Elegir comunidad…',''),...choices.map(g=>new Option(g.name,g.id)));
     busy=false;controls();
-    if(data.cells)setView(layerView());else render();
+    $('layer').options[2].disabled=!!limited();
+    if(limited()&&$('layer').selectedIndex===2)$('layer').selectedIndex=0;
+    if(data.cells||wasLimited!==limited())$('layer').onchange();else render();
+    if(world.game?.pending&&!$('council').open&&!document.querySelector('dialog[open]'))openGovernment();
     if(save)persist();
   }
   function start(options,save=true,message=''){
@@ -354,6 +407,7 @@
       try{
         if(options.point)return ready(lab.restore(options.point,coasts));
         const state=sim.create(options.seed,coasts,options.large,options.stress);
+        if(options.mode)gov.start(state,options.mode,options.actor);
         state.anchor=options.anchor;
         ready(sim.advance(state,options.day));
       }catch(err){halt(err.message)}
@@ -363,6 +417,7 @@
       worker=new Worker(workerURL);
       let initialized=false;
       worker.onmessage=e=>{
+        if(e.data.rejected){busy=false;controls();panel.error(e.data.error);return}
         if(e.data.error){worker.terminate();fallback=true;halt(e.data.error);return}
         if(initialized)receive(e.data);else ready(e.data);
         initialized=true;
@@ -376,40 +431,69 @@
     }catch{local()}
   }
   function step(unit,years=0){
-    if(busy||blocked)return;
+    if(busy||blocked||world.game?.pending)return;
     const target=sim.next(world.day,unit,world.anchor);
     if(!Number.isFinite(+sim.dateAt(target))){
       pause();$('save').textContent='Fecha fuera del calendario del navegador.';return;
     }
     busy=true;controls();
     if(fallback){
-      try{for(let n=0;n<(years||1);n++)sim.step(world,unit);receive(lab.state(world))}
+      try{for(let n=0;n<(years||1)&&!world.game?.pending;n++)sim.step(world,unit);receive(lab.state(world))}
       catch(err){halt(err.message)}
     }else worker.postMessage({unit,years});
   }
   function controls(){
     $('layer').disabled=!world;
-    $('play').disabled=blocked||!world||(busy&&!running);
+    const pending=!!world?.game?.pending;
+    $('turn').disabled=busy||blocked||pending;
+    $('play').disabled=pending||blocked||!world||(busy&&!running);
     $('play').textContent=running?'Ⅱ':'▶';
     $('play').setAttribute('aria-label',running?'Pausar':'Reproducir');
     $('status').textContent=running?'En marcha':busy?'Calculando…':'En pausa';
-    for(const b of document.querySelectorAll('[data-step]'))b.disabled=blocked||busy||running;
+    for(const b of document.querySelectorAll('[data-step]'))b.disabled=pending||blocked||busy||running;
     for(const b of document.querySelectorAll('nav button'))b.disabled=busy||!world;
     $('new').disabled=busy||blocked||!world;
-    $('accelerate').disabled=blocked;
+    $('accelerate').disabled=blocked||pending;
+    $('lab').hidden=!!limited();
+    $('govern').disabled=$('officeButton').disabled=busy||blocked||!world;
   }
   $('play').onclick=()=>{running=!running;controls()};
   setInterval(()=>{if(running&&!busy)step($('speed').value)},1000);
   document.onvisibilitychange=()=>{if(document.hidden)pause()};
   for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>step(b.dataset.step);
-  $('new').onclick=()=>{
-    pause();$('seed').value=world.seed;
-    $('climate').value=world.stress?'dry':'base';
-    $('size').value=world.large?'large':'base';$('setup').showModal();
-  };
+  let candidates;
+  function preview(){
+    const g=candidates.groups.find(g=>g.id===+$('society').value);
+    $('preview').textContent=g?g.politics.regime+' · '+fmt(g.people)+' habitantes · '+stockDays(g)+' días de reserva · '+g.econ.routes.length+' contactos':'';
+  }
+  function choose(){
+    const mode=$('mode').value;
+    $('modeDescription').textContent=mode==='campaign'?'Una civilización, información local y continuidad al cambiar de gobernante.':mode==='sandbox'?'Cambiá de sociedad entre turnos y alterná información local o completa.':'Observá el mundo sin intervenir.';
+    $('societyField').hidden=$('preview').hidden=!mode;
+    if(!mode)return;
+    const seed=+$('seed').value,large=$('size').value==='large';
+    if(!candidates||candidates.seed!==seed||candidates.large!==large){
+      const index=Math.max(0,$('society').selectedIndex);
+      candidates=sim.create(seed,coasts,large);
+      $('society').replaceChildren(...candidates.groups.map(g=>new Option(g.name,g.id)));
+      $('society').selectedIndex=Math.min(index,candidates.groups.length-1);
+    }
+    preview();
+  }
+  function setup(mode){
+    pause();$('seed').value=world.seed;$('size').value=world.large?'large':'base';
+    $('climate').value=world.stress?'dry':'base';$('mode').value=mode;
+    choose();
+    if(mode){$('society').value=candidates.groups.some(g=>g.id===selected)?selected:candidates.focus;preview()}
+    $('setup').showModal();
+  }
+  $('seed').onchange=$('mode').onchange=$('size').onchange=choose;
+  $('society').onchange=preview;
+  $('new').onclick=()=>setup(world.game?'campaign':'');
   $('restart').onsubmit=e=>{
-    e.preventDefault();$('setup').close();
-    start({seed:+$('seed').value,large:$('size').value==='large',stress:$('climate').value==='dry',day:0});
+    e.preventDefault();choose();$('setup').close();
+    const mode=$('mode').value,actor=mode?+$('society').value:undefined;
+    start({seed:+$('seed').value,large:$('size').value==='large',stress:$('climate').value==='dry',day:0,mode,actor,selected:actor});
   };
   $('about').onclick=()=>{pause();$('help').showModal()};
   for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
@@ -419,6 +503,7 @@
   // Las consultas históricas y comparaciones usan otro mundo, sin escribir en la partida.
   function independent(options){
     if(!window.Worker||location.protocol==='file:'){
+      if(options.history)return Promise.resolve(gov.replay(options.history,coasts,options.day));
       if(options.experiment)return Promise.resolve(lab.run(options,coasts));
       if(options.point)return Promise.resolve(lab.restore(options.point,coasts,true));
       return Promise.resolve(sim.advance(sim.create(options.seed,coasts,options.large,options.stress),options.day));
@@ -437,7 +522,7 @@
   let historical;
   function showHistory(w){
     historical=w;
-    const g=w.groups.find(g=>g.id===selected),all=$('scope').selectedIndex===1;
+    const g=w.groups.find(g=>g.id===(limited()?w.game.active:selected)),all=!limited()&&$('scope').selectedIndex===1;
     const log=all?w.journal:g?.log??[];
     $('stamp').textContent=sim.label(w.day)+' · '+(all?fmt(lab.metrics(w).people)+' habitantes':
       g?g.name+' · '+fmt(g.people)+' personas · '+fmt(g.stock)+' raciones · '+g.politics.leader:'Sin asentamiento en esta fecha');
@@ -455,7 +540,8 @@
   }
   $('chronicle').onclick=()=>{
     pause();$('past').max=world.day;$('past').value=world.day;
-    $('scope').selectedIndex=world.groups.some(g=>g.id===selected)?0:1;
+    $('scope').disabled=!!limited();
+    $('scope').selectedIndex=limited()||world.groups.some(g=>g.id===selected)?0:1;
     showHistory(world);$('timeline').showModal();
   };
   $('scope').onchange=()=>showHistory(historical);
@@ -463,7 +549,7 @@
   $('inspect').onclick=async()=>{
     const day=+$('past').value;
     $('inspect').disabled=true;$('stamp').textContent='Reconstruyendo…';
-    try{showHistory(day===world.day?world:await independent({...profile(),day}))}
+    try{showHistory(day===world.day?world:await independent({...profile(),day,history:world.game?{...profile(),game:world.game,day:world.day}:null}))}
     catch(err){$('stamp').textContent=err.message}
     finally{$('inspect').disabled=false}
   };
@@ -484,6 +570,7 @@
     $('results').replaceChildren(table);
   }
   $('lab').onclick=()=>{
+    if(limited())return;
     pause();$('otherSeed').value=world.seed;$('otherClimate').value=world.stress?'base':'dry';
     $('profile').textContent='Semilla '+world.seed+' · '+(world.large?'Escala ampliada':'Escala base')+' · '+
       (world.stress?'Sequía inicial':'Clima natural')+'. Comparar conserva tu partida. Avanzar suma el horizonte elegido a la fecha actual.';
@@ -510,7 +597,7 @@
     }catch(err){$('progress').textContent=err.message}
     finally{$('compare').disabled=false;$('accelerate').disabled=blocked}
   };
-  const describe=point=>sim.label(point.world.day)+' · Semilla '+point.world.seed+
+  const describe=point=>(point.world.game?.mode==='campaign'?'Campaña · ':point.world.game?'Sandbox · ':'Observador · ')+sim.label(point.world.day)+' · Semilla '+point.world.seed+
     (point.world.large?' · Ampliada':' · Base')+(point.world.stress?' · Sequía':'');
   async function slots(){
     $('slots').replaceChildren();
@@ -551,9 +638,9 @@
   };
   $('export').onclick=async()=>{
     try{
-      const blob=new Blob([await packed()],{type:'application/json'});
+      const blob=new Blob([await lab.portable(world,selected)],{type:'application/json'});
       const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-      a.download='CivilSim-0E-'+world.seed+'-'+world.day+'.json';a.click();
+      a.download='CivilSim-'+(world.game?'1-':'0E-')+world.seed+'-'+world.day+'.json';a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     }catch(err){$('notice').textContent=err.message}
   };
@@ -564,7 +651,7 @@
     try{
       if(file.size>32000000)throw Error('El archivo supera 32 MB.');
       const point=await lab.unpack(await file.text());
-      const copy=await independent({point,verify:true});
+      const copy=await lab.verifyCopy(point,await independent({point,verify:true}));
       if(!$('library').open||world!==original||world.day!==day||blocked)return;
       $('library').close();start({point:lab.checkpoint(copy,point.selected),selected:point.selected});
     }catch(err){$('notice').textContent='Se conservó la partida actual. '+err.message}
