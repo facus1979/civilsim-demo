@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=1a';
+  const lab=Laboratorio,workerURL='trabajador.js?v=2a';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   const fmt=n=>n.toLocaleString('es-AR');
   const stockDays=g=>g.people?Math.floor(g.stock/g.people):0;
@@ -31,6 +31,7 @@
     panel.open(doAction);
   }
   $('govern').onclick=$('officeButton').onclick=openGovernment;
+  $('oneDay').onclick=()=>{if(!busy)step('day')};
   $('turn').onclick=()=>{if(!busy)step('month')};
 
   const offsetX=()=>width/2-cx*scale, offsetY=()=>height/2-cy*scale;
@@ -234,7 +235,7 @@
   $('place').onchange=e=>{if(e.target.value!=='')select(Number(e.target.value))};
   $('lookup').onsubmit=e=>{e.preventDefault();select(Number($('cell').value)-1)};
   $('flows').onclick=$('info').onclick=e=>{
-    if(e.target.hasAttribute('data-talk')&&!busy&&!blocked){pause();panel.open(doAction,3)}
+    if(e.target.hasAttribute('data-talk')&&!busy&&!blocked){pause();panel.open(doAction,Actores.active(world)?5:3)}
     if(e.target.dataset.id)select(+e.target.dataset.id);
   };
   function route(id,text) {
@@ -301,6 +302,12 @@
         row('Desde',sim.label(p.since))+row('Relevo previsto',sim.label(p.until))+
         row('Reserva protegida',p.reserve+' días')+row('Pactos / disputas',p.pacts+' / '+p.conflicts)+
         '<p>Representación sobre 5 · familias '+p.seats[0]+', intercambio '+p.seats[1]+', reserva '+p.seats[2]+'.</p>';
+      if(g.social&&world.game?.omni){
+        const a=g.social.person;
+        html+=row('Carácter',a.trait)+row('Casa',a.house)+row('Convicción de rendir cuentas',a.conviction+'/100');
+        if(g.social.idea)html+=row('Adhesión al juramento',g.social.idea.convinced+' de 100');
+        if(g.civic?.finance)html+=row('Patrimonio bancario',Credito.equity(g.civic.finance.bank)+' UM');
+      }
       if(p.pact!==null)html+=route(p.pact,'Pacto vigente con');
       if(s.union!==g.id)html+=route(s.union,'Unión con');
       if(s.split!==null)html+=row('Separación',sim.label(s.split));
@@ -344,7 +351,7 @@
       '<div class="muted">Vecinos</div><div class="neighbors">'+cell.neighbors.map(n=>'<button data-id="'+n+'">'+(n+1)+'</button>').join('')+'</div>';
     info.innerHTML=html;
     if(focused) info.querySelector(focused.dataset.id?'button[data-id="'+focused.dataset.id+'"]':'summary')?.focus({preventScroll:true});
-    $('seedLabel').textContent='MVP 1 · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
+    $('seedLabel').textContent='MVP 2 · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
     draw();
   }
   function layerView(){
@@ -445,7 +452,7 @@
   function controls(){
     $('layer').disabled=!world;
     const pending=!!world?.game?.pending;
-    $('turn').disabled=busy||blocked||pending;
+    $('oneDay').disabled=$('turn').disabled=busy||blocked||pending;
     $('play').disabled=pending||blocked||!world||(busy&&!running);
     $('play').textContent=running?'Ⅱ':'▶';
     $('play').setAttribute('aria-label',running?'Pausar':'Reproducir');
@@ -640,7 +647,7 @@
     try{
       const blob=new Blob([await lab.portable(world,selected)],{type:'application/json'});
       const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-      a.download='CivilSim-'+(world.game?'1-':'0E-')+world.seed+'-'+world.day+'.json';a.click();
+      a.download='CivilSim-'+(world.game?(Actores.active(world)?'2-':'1-'):'0E-')+world.seed+'-'+world.day+'.json';a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     }catch(err){$('notice').textContent=err.message}
   };

@@ -46,10 +46,11 @@ globalThis.Gobierno=(()=>{
       exchanged:g.econ.bought+g.econ.sold-t.trade});
     note(w,g,t.leader+' dejó el cargo. Cumplimiento al vencimiento '+t.result.total+' %, apoyo '+c.support+' %.','Balance');
   }
-  function start(w,mode,id){
+  function start(w,mode,id,modern=!!globalThis.Actores){
     requireThat(!w.game&&w.day===0&&['campaign','sandbox'].includes(mode),'Inicio no válido');
     const g=find(w,id);requireThat(g?.people,'Elegí una sociedad inicial');
     w.game={mode,origin:id,active:id,omni:mode==='sandbox',actions:[],pending:null,ended:false,lastSwap:-1};
+    if(modern){w.game.modern=true;Actores.activate(w)}
     install(w,g);
     note(w,g,'Asumiste en '+g.name+'. El mandato de '+g.politics.leader+' queda abierto.');
   }
@@ -122,11 +123,13 @@ globalThis.Gobierno=(()=>{
   }
   function localMarket(w,g){
     const c=g.civic,m=c.money;
-    if(!m||g.people<20)return;
+    if(!m)return;
+    if(g.people<20){if(c.finance)Credito.monthly(w,g,null);return}
     // El productor vuelve a pagar salarios a los hogares antes de abrir la ronda.
     const stock=Math.min(g.stock,days(g)<15?16:20);
-    const r=market(stock,g.plan.drought||days(g)<40?6:4,m.policy,
+    const r=market(stock,g.plan.drought||days(g)<40?6:4,c.finance?.bond&&!c.finance.bond.funded?'early':m.policy,
       i=>CivilSim.random(w.seed+61,g.id,w.day+i));
+    if(c.finance)Credito.monthly(w,g,r);
     m.last={...r,day:w.day};m.turnover+=r.receipts;m.transfers+=r.tax;
     m.lost+=r.unmet;
     // Las 20 raciones son parte de la demanda diaria. Un hogar excluido no compra dos veces.
@@ -193,6 +196,9 @@ globalThis.Gobierno=(()=>{
   }
   function orders(w,g){
     const c=g.civic,e=c.envoy;
+    if(c.treaty)Actores.transit(w,g);
+    if(c.inquiry)Actores.inspect(w,g);
+    if(c.file)Expediente.tick(w,g);
     if(c.audit?.due===w.day){
       const amount=Math.max(0,g.stock-g.people*g.politics.reserve);
       c.review={day:w.day,amount,law:g.politics.reserve};
@@ -231,7 +237,7 @@ globalThis.Gobierno=(()=>{
     for(const g of w.groups){
       const c=g.civic;if(!c)continue;
       if(c.excluded)end=Math.min(end,w.day+1);
-      for(const d of [c.envoy?.due,c.audit?.due])if(d>w.day)end=Math.min(end,d);
+      for(const d of [c.envoy?.due,c.audit?.due,c.treaty?.due,c.inquiry?.due,c.file?.start+3,c.file?.start+5,c.file?.probe])if(d>w.day)end=Math.min(end,d);
     }
     return end;
   }
@@ -272,7 +278,7 @@ globalThis.Gobierno=(()=>{
       if(c.delegate){c.law=null;p.reserve=recommend(g)}
       text=c.delegate?'Se delegó la reserva mensual en '+offices[c.cabinet]+'. Costo · un bien.':'Volviste a decidir sobre reservas.';
     }else if(type==='audit'){
-      requireThat(!c.audit,'Ya hay una verificación pendiente.');
+      requireThat(!c.audit&&!c.inquiry,'Ya hay una verificación pendiente.');
       requireThat(g.adults>=1,'No hay personal.');
       pay(1);c.audit={day:w.day,due:w.day+2,author:p.leader};
       text='Se encargó el control del depósito. Dos jornadas y un bien público.';
@@ -304,7 +310,7 @@ globalThis.Gobierno=(()=>{
       requireThat(c.money,'No hay mercado monetario.');valid(['none','early','late']);
       c.money.policy=value;text='Se cambió la política para la próxima ronda del mercado.';
     }else if(type==='offer'){
-      requireThat(!c.envoy,'Hay una negociación en curso.');
+      requireThat(!c.envoy&&!c.treaty,'Hay una negociación en curso.');
       const route=g.econ.routes.find(r=>r.id===value);
       requireThat(route&&!(p.bans[value]>w.day),'No hay ruta habilitada.');
       requireThat(available(g)>=1,'No queda un bien para garantizar el pago.');
@@ -317,6 +323,9 @@ globalThis.Gobierno=(()=>{
       t.priorities=goals.map((_,i)=>i===value?3:1);
       t.changes.push({day:w.day,author:p.leader,old,current:t.priorities,reason:g.lastMonth?.gap?'Crisis de consumo':'Cambio de programa'});
       text='Se priorizó la meta de '+areas[value]+'. Se conservó el programa previo.';
+    }else if(globalThis.Actores?.active(w)){
+      if(['file','probe'].includes(type))text=Expediente.order(w,g,type);
+      else text=Actores.order(w,g,type,value);
     }else throw Error('Medida desconocida.');
     c.sessions++;
     note(w,g,p.leader+' · '+text,'Decisión');
@@ -331,6 +340,13 @@ globalThis.Gobierno=(()=>{
       if(['division','exile'].includes(pending.kind)){
         requireThat(type==='choose'&&pending.choices.includes(value),'Elegí una sucesora vinculada.');
         transfer(w,value);
+      }else if(pending.kind==='file'){
+        requireThat(type==='resolveFile','Hay que responder a Malta.');
+        Expediente.decide(g.civic.file,value);game.pending=null;
+        note(w,g,g.civic.file.result,'Siracusa');
+      }else if(pending.kind==='treaty'){
+        requireThat(type==='ratify','La versión nueva requiere respuesta.');
+        Actores.reply(w,g,value);game.pending=null;
       }else if(pending.kind==='counter'){
         const e=g.civic.envoy;
         requireThat(type==='reply'&&[0,1].includes(value),'La contrapropuesta requiere respuesta.');
@@ -345,6 +361,8 @@ globalThis.Gobierno=(()=>{
         if(pending.kind==='exception')g.civic.delegate=false;
         game.pending=null;note(w,g,'Asumiste la decisión con '+g.politics.leader+'.');
       }
+    }else if(type==='upgrade'&&globalThis.Actores&&!Actores.active(w)){
+      game.activated=true;Actores.activate(w);note(w,g,'Se incorporaron las instituciones del MVP 2.');
     }else if(type==='switch'||type==='vision'){
       requireThat(game.mode==='sandbox','La campaña conserva su identidad y perspectiva.');
       if(type==='switch'){
@@ -360,7 +378,7 @@ globalThis.Gobierno=(()=>{
   function replay(source,coasts,until=source.day){
     const w=CivilSim.create(source.seed,coasts,source.large,source.stress);
     if(source.game){
-      start(w,source.game.mode,source.game.origin);
+      start(w,source.game.mode,source.game.origin,!!source.game.modern);
       for(const action of source.game.actions){
         if(action.day>until)break;
         CivilSim.advance(w,action.day);command(w,action);

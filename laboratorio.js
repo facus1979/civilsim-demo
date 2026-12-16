@@ -7,7 +7,8 @@ globalThis.Laboratorio=(()=>{
     for(const g of w.groups){
       const e=g.econ,c=g.civic;
       if(c){
-        payments-=c.envoy?.limit??0;
+        payments-=(c.envoy?.limit??0)+(c.treaty?.held??0);
+        if(c.finance&&!Credito.audit(c.finance))errors.push('Crédito · '+g.name);
         const sale=c.money?.last;
         if(c.collected!==c.spent+c.treasury||c.treasury<0||c.collected>e.used||
           (sale&&(sale.cash+sale.receipts+sale.treasury!==144||sale.left+sale.sold!==sale.stock)))
@@ -75,7 +76,7 @@ globalThis.Laboratorio=(()=>{
   function checkpoint(w,selected) {
     const errors=audit(w);
     if(errors.length)throw Error(errors.join(' · '));
-    return {version:w.game?'CivilSim/1.0':version,phase:w.game?.pending?'consulta':phase,selected,world:state(w)};
+    return {version:w.game?(globalThis.Actores?.active(w)?'CivilSim/2.0':'CivilSim/1.0'):version,phase:w.game?.pending?'consulta':phase,selected,world:state(w)};
   }
   async function checksum(body){
     const bytes=new TextEncoder().encode(body);
@@ -90,10 +91,10 @@ globalThis.Laboratorio=(()=>{
     const point=checkpoint(w,selected);
     if(!w.game)return pack(point);
     const {seed,day,stress,large,anchor}=w;
-    const {mode,origin,actions}=w.game;
+    const {mode,origin,actions,modern}=w.game;
     // El intercambio de archivos lleva las órdenes, sin exponer depósitos ni informes ajenos.
     const fingerprint=await checksum(JSON.stringify(point.world));
-    return pack({...point,world:{seed,day,stress,large,anchor,game:{mode,origin,actions}},fingerprint});
+    return pack({...point,world:{seed,day,stress,large,anchor,game:{mode,origin,actions,modern}},fingerprint});
   }
   async function unpack(raw){
     const data=JSON.parse(raw);
@@ -101,7 +102,7 @@ globalThis.Laboratorio=(()=>{
     const point=JSON.parse(data.body);
     if(point.fingerprint){
       const {world:w}=point;
-      if(!w?.game||typeof point.fingerprint!=='string'||point.version!=='CivilSim/1.0'||
+      if(!w?.game||typeof point.fingerprint!=='string'||!['CivilSim/1.0','CivilSim/2.0'].includes(point.version)||
          !Number.isInteger(w.seed)||w.seed<0||w.seed>4294967295||
          !Number.isInteger(w.day)||w.day<0||w.day>3652500||typeof w.large!=='boolean'||typeof w.stress!=='boolean'||
          !Array.isArray(w.game.actions)||w.game.actions.length>100000||
@@ -110,7 +111,7 @@ globalThis.Laboratorio=(()=>{
          !Number.isInteger(point.selected)||point.selected<0||point.selected>=(w.large?10000:5000))throw Error('Registro de órdenes inválido');
       return point;
     }
-    if(point.version!==(point.world?.game?'CivilSim/1.0':version)||point.phase!==(point.world?.game?.pending?'consulta':phase))throw Error('Formato de partida incompatible');
+    if(point.version!==(point.world?.game?(globalThis.Actores?.active(point.world)?'CivilSim/2.0':'CivilSim/1.0'):version)||point.phase!==(point.world?.game?.pending?'consulta':phase))throw Error('Formato de partida incompatible');
     const w=point.world;
     if(!Number.isInteger(w.seed)||w.seed<0||w.seed>4294967295||typeof w.large!=='boolean'||
       typeof w.stress!=='boolean'||!Number.isInteger(w.day)||w.day<0||!Number.isFinite(+CivilSim.dateAt(w.day))||

@@ -261,6 +261,7 @@ globalThis.CivilSim = (() => {
         Intercambio.join(world,host);
         Sociedades.start(world,host,world.groups.find(g=>g.id===t.from));
       }
+      if(globalThis.Actores?.active(world))Actores.setup(world,host);
       host.lastArrival={...t,founded};
       world.moves.unshift(host.lastArrival);
       Intercambio.record(world,host,founded?"Fundación":"Llegada",t.people+" personas llegaron con "+t.stock+" raciones.",t.from);
@@ -302,6 +303,7 @@ globalThis.CivilSim = (() => {
         if(m%3===0)harvest(g,world.day);
         demographics(world,g,period);
         Sociedades.monthly(world,g);
+        if(globalThis.Actores?.active(world))Actores.monthly(world,g);
         if(g.civic)Gobierno.termsDue(world,g);
       }
     }

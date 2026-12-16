@@ -74,6 +74,8 @@ globalThis.Intercambio=(()=>{
       for(const r of options)if(score(r)>score(best))best=r;
       const report={from:g.id,to:best.id,day:w.day,due:w.day+best.path.length,
         days:Math.floor(days),skill:g.society?.skills.at(-1)??null};
+      const i=g.social?.idea;
+      if(i)report.idea={origin:i.origin,opened:i.opened};
       m.reports.push(report);
       if(request<=0)continue;
       const capacity=Math.max(1,Math.floor(120/best.path.length));
@@ -129,7 +131,11 @@ globalThis.Intercambio=(()=>{
     const m=w.market;
     if(!m.reports.length&&!m.orders.length&&!m.cargo.length)return;
     const byId=new Map(w.groups.map(g=>[g.id,g]));
-    for(const r of m.reports)if(r.due===w.day)byId.get(r.to).econ.news[r.from]=r;
+    for(const r of m.reports)if(r.due===w.day){
+      const receiver=byId.get(r.to);
+      receiver.econ.news[r.from]=r;
+      if(r.idea)Actores.receive(w,receiver,r);
+    }
     m.reports=m.reports.filter(r=>r.due>w.day);
     for(const c of m.cargo)if(c.due===w.day){
       const g=byId.get(c.to),net=c.quantity-c.loss;

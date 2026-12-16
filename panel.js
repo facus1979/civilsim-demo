@@ -10,6 +10,7 @@ globalThis.PanelGobierno=(()=>{
   let tab=0,world,selected,submit,locked=false;
   function showPending(w,g){
     const q=w.game.pending,c=g.civic;
+    if(['file','treaty'].includes(q.kind))return Mesa.pending(w,g,q.kind);
     if(q.kind==='counter'){
       return '<h3>Contraoferta de '+name(w,c.envoy.to)+'</h3><p>Piden dos bienes por mil raciones. Ya se reservó uno. Se revisará la disponibilidad antes de despachar.</p>'+
         action('reply','Aceptar por dos bienes',1,gov.available(g)<1)+action('reply','Retirar la oferta',0);
@@ -61,6 +62,7 @@ globalThis.PanelGobierno=(()=>{
       (c.audit?'<p>Informe previsto para el '+date(c.audit.due)+'</p>':action('audit','Verificar existencias · 1 bien · 2 días','',!c.treasury));
   }
   function diplomacy(w,g){
+    if(g.civic.treaty)return '<p>Hay un mandato abierto. Consultá su versión en Pactos.</p>';
     const e=g.civic.envoy;
     if(e)return '<h3>'+name(w,e.to)+'</h3>'+row('Garantía',e.limit)+row('Próxima noticia',date(e.due))+
       note(e.stage==='accepted'?'Se aceptó la contrapropuesta.':'Esperando respuesta. El pago sigue reservado.');
@@ -86,6 +88,7 @@ globalThis.PanelGobierno=(()=>{
         row('Gasto en bienes',fmt(x.cost))+row('Apoyo inicial / final',x.support+' / '+x.approval)+'</details>').join('')||'<p>Primer mandato.</p>');
   }
   function render(){
+    Lenguaje.cancel();
     const w=world,game=w.game,g=gov.home(w),c=g.civic;
     $('seat').textContent=g.name+' · '+date(w.day);
     const days=gov.days(g);
@@ -94,15 +97,21 @@ globalThis.PanelGobierno=(()=>{
     $('decision').textContent=c.last;
     const pending=game.pending;
     $('domains').hidden=!!pending||!!game.exile;
-    $('domains').innerHTML=titles.map((name,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+name+'</button>').join('');
+    const modern=Actores.active(w);
+    const names=modern?titles.concat(['Pactos','Informes','Actores','Crédito']):titles;
+    if(tab>=names.length)tab=0;
+    $('domains').innerHTML=names.map((name,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+name+'</button>').join('');
     let body;
     if(pending)body=showPending(w,g);
     else if(game.exile)body=note('La representación quedó sin territorio. El mundo sigue hasta recuperar contacto con una continuadora.');
     else if(c.caretaker&&tab!==4)body=note('El consejo tiene el control efectivo. Necesitás recuperar 40 de apoyo al abrir el mes.')+action('petition','Solicitar una audiencia · +5 de apoyo','',c.appealed);
-    else body=[cabinet,finance,projects,diplomacy,mandate][tab](w,g);
+    else body=[cabinet,finance,projects,diplomacy,mandate,Mesa.treaty,Mesa.reports,Mesa.actors,Mesa.bank][tab](w,g,selected);
+    if(!modern&&!pending&&!game.exile)body=note('Partida del MVP 1. Guardá una copia antes de cambiar las reglas.')+action('upgrade','Activar el MVP 2 en esta partida')+body;
     const full=c.sessions>=gov.capacity(g)&&!pending;
     $('policy').innerHTML=(full?note('Sin sesiones disponibles. Avanzá al próximo mes.'):'')+body;
-    if(full||locked)for(const b of $('policy').querySelectorAll('button'))b.disabled=true;
+    if(full||locked)for(const b of $('policy').querySelectorAll('button:not([data-do="upgrade"])'))b.disabled=true;
+    else Mesa.bind(w,g);
+    $('oneDay').disabled=locked||!!pending;
     $('modes').innerHTML=game.mode==='sandbox'&&!pending?
       action('vision',game.omni?'Usar información local':'Ver el mundo completo')+
       (game.omni&&selected!==g.id&&gov.find(w,selected)?.people?action('switch','Pasar a '+name(w,selected),selected,game.lastSwap===w.day||!!c.envoy):''):'';
@@ -111,6 +120,7 @@ globalThis.PanelGobierno=(()=>{
   function update(w,id,busy){
     world=w;selected=id;locked=busy;
     const game=w.game,g=gov.home(w),playing=game&&!game.ended;
+    if(game?.pending)$('policy').scrollTop=0;
     $('govern').textContent=playing?(game.pending?'Resolver':'Gobierno'):'Gobernar';
     document.querySelector('.mode').textContent=playing?(game.mode==='campaign'?'Campaña':'Sandbox')+' · '+g.name:'Observador mundial';
     $('office').hidden=!playing;
@@ -122,12 +132,16 @@ globalThis.PanelGobierno=(()=>{
     if($('council').open)render();
   }
   function open(onCommand,initial=0){
-    submit=onCommand;tab=initial;render();$('council').showModal();
+    submit=onCommand;tab=initial;render();$('policy').scrollTop=0;$('council').showModal();
   }
+  $('council').onclose=()=>{Lenguaje.cancel();$('policy').replaceChildren()};
   $('council').onclick=e=>{
     const d=e.target.dataset;
     if(d.tab!==undefined){tab=Number(d.tab);render();$('policy').scrollTop=0}
     if(d.do&&!locked){
+      if(d.do==='resolveFile')tab=6;
+      if(d.do==='ratify')tab=5;
+      $('policy').scrollTop=0;
       const value=d.arg===''?null:/^\d+$/.test(d.arg)?Number(d.arg):d.arg;
       locked=true;render();submit(d.do,value);
     }

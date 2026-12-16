@@ -129,3 +129,33 @@ thead{position:sticky;top:0;background:#15323d;color:var(--mint)}
   #decision{font-size:13px;margin:9px 0}
   #policy{max-height:40dvh}#council .actions{justify-content:space-between;margin-top:12px}
 }
+/* Gobierno · deliberación y expedientes */
+#council{width:710px;padding:20px 24px}
+#domains{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+#domains button{border-radius:5px 5px 0 0}
+#domains button[aria-pressed=true]{background:#193c43}
+#policy{max-height:44dvh}
+#policy details{margin:12px 0}
+#policy summary{cursor:pointer;color:var(--mint);padding:6px 0}
+#policy .row b{overflow-wrap:anywhere;text-align:right}
+#policy .compose{display:flex;align-items:end;gap:10px;margin-bottom:8px}
+#policy .compose label{flex:1;margin:0}
+#draft:not(:empty){background:#0b1c26;border:1px solid #386568;border-radius:9px;padding:12px;margin:10px 2px}
+#draft .choice{background:var(--mint);color:#052322;text-align:center;font-weight:650}
+#discard{margin-top:6px;border:none;background:none;color:var(--dim)}
+.opinion{border-left:3px solid var(--amber);padding:9px 12px;margin:10px 0;background:#112f3a}
+.opinion+.opinion{border-color:var(--mint)}
+.ledger{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.ledger span{color:var(--dim);background:#091e27;padding:10px;border-radius:7px}
+.ledger b{color:var(--text);display:block;font-size:20px;font-weight:500}
+@media(max-width:740px){
+  #council{padding:12px;max-height:97dvh}
+  #domains{grid-template-columns:repeat(3,1fr)}
+  #domains button{padding:7px 0}
+  #policy{max-height:38dvh}
+  #council .actions{gap:5px;flex-wrap:wrap}
+  #council .actions button{font-size:12px;padding:9px 6px;flex:auto}
+  #policy .compose{flex-wrap:wrap}
+  #policy .compose label{min-width:145px}
+  .ledger{grid-template-columns:repeat(2,1fr)}
+}
