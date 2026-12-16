@@ -50,7 +50,7 @@ globalThis.PanelGobierno=(()=>{
     const c=g.civic,q=c.project;
     return '<h3>Trabajo y desarrollo</h3>'+row('Adultos',fmt(g.adults))+row('Trabajo en alimentos',fmt(g.plan.workers))+
       row('Obras / atención',c.work+' / '+c.services)+row('Canales terminados',c.water+' de 3')+
-      (q?note(q.title+' · '+q.remaining+' meses de trabajo pendientes. Inició '+q.author+'.'):
+      (q?note(q.title+' · '+(q.remaining===1?'Queda un mes':'Quedan '+q.remaining+' meses')+' de trabajo. Inició la obra '+q.author+'.'):
       '<p>Cada proyecto ocupa diez adultos desde el próximo mes. Los canales mejoran el rendimiento y el taller incorpora la próxima práctica disponible.</p>'+
       action('canal','Construir canal · 3 bienes · 3 meses','',c.treasury<3||c.water>=3)+
       action('school','Abrir taller · 2 bienes · 2 meses','',c.treasury<2))+
@@ -88,7 +88,8 @@ globalThis.PanelGobierno=(()=>{
   function render(){
     const w=world,game=w.game,g=gov.home(w),c=g.civic;
     $('seat').textContent=g.name+' · '+date(w.day);
-    $('indicators').innerHTML=[['Reserva',gov.days(g)+' días'],['Apoyo',c.support+' %'],['Tesoro',c.treasury],['Sesiones',Math.max(0,gov.capacity(g)-c.sessions)+' / '+gov.capacity(g)]]
+    const days=gov.days(g);
+    $('indicators').innerHTML=[['Reserva',days+(days===1?' día':' días')],['Apoyo',c.support+' %'],['Tesoro',c.treasury],['Sesiones',Math.max(0,gov.capacity(g)-c.sessions)+' / '+gov.capacity(g)]]
       .map(([key,x])=>'<div><b>'+x+'</b>'+key+'</div>').join('');
     $('decision').textContent=c.last;
     const pending=game.pending;
