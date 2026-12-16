@@ -1,15 +1,21 @@
 'use strict';
-importScripts('costas.js','motor.js?v=0b1');
+importScripts('costas.js','comercio.js?v=0e1','sociedad.js?v=0e1','motor.js?v=0e1','laboratorio.js?v=0e1');
 let world;
-onmessage = ({data}) => {
-  if(data.start) {
-    world=CivilSim.create(data.seed,coasts,data.large,data.stress);
-    CivilSim.advance(world,data.day);
-    world.anchor=data.anchor;
-    postMessage(world);
-  } else {
-    CivilSim.step(world,data.unit);
-    const {day,anchor,groups,trips,moves,travelConsumed}=world;
-    postMessage({day,anchor,groups,trips,moves,travelConsumed});
-  }
+onmessage=({data})=>{
+  try {
+    if(data.experiment){postMessage({result:Laboratorio.run(data,coasts)});return}
+    if(data.start){
+      if(data.point)world=Laboratorio.restore(data.point,coasts,data.verify);
+      else {
+        world=CivilSim.create(data.seed,coasts,data.large,data.stress);
+        CivilSim.advance(world,data.day);world.anchor=data.anchor;
+      }
+      postMessage(world);
+    }else{
+      if(data.years){
+        for(let i=0;i<data.years;i++)CivilSim.step(world,'year');
+      }else CivilSim.step(world,data.unit);
+      postMessage({...Laboratorio.state(world),anchor:world.anchor});
+    }
+  }catch(err){postMessage({error:err.message})}
 };

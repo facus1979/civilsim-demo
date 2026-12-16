@@ -5,21 +5,29 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#081820">
   <title>CivilSim · Observador mundial</title>
-  <link rel="stylesheet" href="estilos.css?v=0b1">
+  <link rel="stylesheet" href="estilos.css?v=0e1">
   <script defer src="costas.js"></script>
-  <script defer src="motor.js?v=0b1"></script>
-  <script defer src="vista.js?v=0b1"></script>
+  <script defer src="comercio.js?v=0e1"></script>
+  <script defer src="sociedad.js?v=0e1"></script>
+  <script defer src="motor.js?v=0e1"></script>
+  <script defer src="laboratorio.js?v=0e1"></script>
+  <script defer src="vista.js?v=0e1"></script>
 </head>
 <body>
 <header>
   <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><ellipse cx="20" cy="20" rx="9" ry="17"/><path d="M3 20h34M6 11q14 5 28 0M6 29q14-5 28 0"/></svg>CivilSim</div>
   <span class="mode">Observador mundial</span>
-  <button id="new">Nueva simulación</button>
+  <nav>
+    <button id="chronicle" disabled>Crónica</button>
+    <button id="lab" disabled>Laboratorio</button>
+    <button id="saves" disabled>Partidas</button>
+    <button id="new" disabled>Nueva simulación</button>
+  </nav>
 </header>
 <main>
   <section class="atlas" aria-label="Mapa y calendario">
     <div class="tools">
-      <label class="layer">Capa <select id="layer"><option>Comunidades</option><option>Reservas</option><option>Recursos</option><option>Territorios</option><option>Sequías</option></select></label>
+      <label class="layer">Capa <select id="layer"><option>Comunidades</option><option>Reservas</option><option>Recursos</option><option>Territorios</option><option>Sequías</option><option>Intercambio</option><option>Gobiernos</option></select></label>
       <div class="zoom">
         <button id="minus" aria-label="Alejar">−</button>
         <button id="home" aria-label="Ver mundo completo" title="Ver mundo completo">◎</button>
@@ -47,12 +55,45 @@
     <section class="details">
       <label for="place">Explorar comunidades</label>
       <select id="place"></select>
+      <div id="sections" role="group" aria-label="Ficha de la comunidad">
+        <button data-view="base" aria-pressed="true">Vida local</button>
+        <button data-view="trade" aria-pressed="false">Trueque</button>
+        <button data-view="polity" aria-pressed="false">Sociedad</button>
+      </div>
       <div id="info"></div>
       <form id="lookup"><label for="cell">Territorio</label><input id="cell" type="number" required min="1"><button>Ir</button></form>
     </section>
   </aside>
 </main>
-<footer><span id="seedLabel">CivilSim · 0B</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
+<footer><span id="seedLabel">CivilSim · 0E</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
+<dialog id="timeline" class="wide">
+  <small>Archivo del mundo</small><h2>Crónica</h2>
+  <div class="inline"><select id="scope" aria-label="Alcance"><option>Comunidad elegida</option><option>Todo el mundo</option></select>
+  <input type="range" id="past" min="0" value="0" aria-label="Día de consulta"><button id="inspect">Consultar</button></div>
+  <p id="stamp"></p><div id="events"></div>
+  <div class="actions"><button data-close>Volver al mapa</button></div>
+</dialog>
+<dialog id="research" class="wide">
+  <small>Laboratorio · Corridas independientes</small><h2>Comparar mundos</h2>
+  <p id="profile"></p>
+  <div class="inline">
+    <label>Otra semilla<input type="number" id="otherSeed" min="0" max="4294967295" required></label>
+    <label>Horizonte<select id="horizon"><option value="10">10 años</option><option value="100">100 años</option><option value="1000">1.000 años</option></select></label>
+    <label>Segundo clima<select id="otherClimate"><option value="base">Natural</option><option value="dry">Sequía inicial</option></select></label>
+  </div>
+  <div class="actions"><button id="accelerate">Avanzar partida</button><button id="compare" class="accent">Comparar desde el inicio</button></div>
+  <p id="progress" role="status"></p><div id="results"></div>
+  <div class="actions"><button data-close>Volver al mapa</button></div>
+</dialog>
+<dialog id="library">
+  <small>En este navegador</small><h2>Partidas</h2>
+  <p id="current"></p>
+  <div class="actions"><button id="manual">Guardar copia</button><button id="export" class="accent">Exportar archivo</button></div>
+  <div id="slots"></div>
+  <label>Importar una copia verificada<input id="import" type="file" accept=".json,application/json"></label>
+  <p role="status" id="notice"></p>
+  <div class="actions"><button data-close>Volver al mapa</button></div>
+</dialog>
 <dialog id="setup">
   <form id="restart">
     <small>Observador · 3000 a. C.</small><h2>Nueva simulación</h2>
@@ -64,12 +105,12 @@
   </form>
 </dialog>
 <dialog id="help">
-  <small>Prototipo 0B</small><h2>Un mundo en movimiento</h2>
+  <small>Observador 0E</small><h2>Un mundo en movimiento</h2>
   <p>Elegí una comunidad y avanzá un mes. Todas revisan cuántas jornadas dedicar al alimento, incluso lejos de la cámara. Los puntos ámbar indican menos de 30 días de reserva.</p>
   <p>Arrastrá el mapa y usá la rueda o los botones para acercarte. También podés elegir una comunidad o ingresar el número de territorio. Seleccioná un vecino para recorrer la región.</p>
   <p>Para comparar, usá la semilla 1979 en escala base. Avanzá tres meses y revisá la cosecha de Baja Mesopotamia. Repetí con sequía desde Nueva simulación.</p>
   <p>La fecha usa un calendario gregoriano extendido. Las costas modernas de Natural Earth sirven de referencia. Los grupos, cantidades, condiciones ambientales y recursos son simulados. Los nombres regionales orientan la lectura.</p>
-  <p>Los nacimientos y las muertes se calculan por mes. Las cosechas se suman cada trimestre. Cuando escasea el alimento, algunos grupos migran con provisiones. El total mundial incluye a los viajeros. Todavía no hay comercio ni gobiernos. El navegador intenta guardar el último avance en este dispositivo. Con la página cerrada el tiempo se detiene.</p>
+  <p>Los nacimientos y las muertes se calculan por mes. Las cosechas se suman cada trimestre. Cuando escasea el alimento, algunos grupos migran con provisiones. El total mundial incluye a los viajeros. En Trueque podés seguir pedidos y entregas. Sociedad muestra autoridades, acuerdos y aprendizajes. En Crónica podés consultar una fecha anterior. El Laboratorio compara dos corridas o acelera la actual. El navegador intenta guardar el último avance en este dispositivo. Con la página cerrada el tiempo se detiene.</p>
   <button class="accent" data-close>Volver al mapa</button>
 </dialog>
 <noscript>Activá JavaScript para iniciar la simulación local.</noscript>

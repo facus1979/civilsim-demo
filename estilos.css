@@ -67,3 +67,36 @@ dialog label{display:block;margin:14px 0}dialog select,dialog input{display:bloc
 .badge{font:12px system-ui;color:var(--amber);float:right;padding:6px 0}
 #info summary{color:var(--mint)}.metric strong{font-size:28px}
 @media(max-width:380px){.layer select{width:137px}.brand{font-size:20px}.badge{float:none;display:block}}
+nav,#sections,.inline{display:flex;gap:7px;align-items:center}
+nav{margin-left:auto}nav button{font-size:13px}
+#new{color:var(--mint)}
+#sections{margin:12px 0 15px;border-bottom:1px solid var(--edge);gap:0}
+#sections[hidden]{display:none}
+#sections button{border:none;background:none;border-radius:0;flex:1;padding:8px 0;color:var(--dim);font-size:13px}
+#sections button[aria-pressed=true]{color:var(--mint);box-shadow:inset 0 -2px var(--mint)}
+.dot.crown{background:#efb8ff}
+.wide{width:620px;max-width:95vw;max-height:90dvh}
+.inline{align-items:flex-end;flex-wrap:wrap;gap:10px}
+.inline>*{flex:1;min-width:115px;margin:4px 0}
+.inline label{font-size:13px;color:var(--dim)}
+.inline select,.inline input{color:var(--text)}
+#past{accent-color:var(--mint);margin-block:14px}
+#events,#slots{max-height:44dvh;overflow:auto;scrollbar-color:var(--edge) transparent}
+.event{display:block;width:100%;margin:0 0 6px;background:#112a34;text-align:left;font-size:13px}
+.event strong{display:block;color:var(--mint);font-size:12px;margin:3px 0}
+#results{overflow:auto;max-height:38dvh}table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:7px;text-align:right;border-bottom:1px solid var(--edge);font-variant-numeric:tabular-nums}
+td:first-child{text-align:left;color:var(--dim)}
+thead{position:sticky;top:0;background:#15323d;color:var(--mint)}
+.actions{margin-top:16px;flex-wrap:wrap}.actions button{font-size:13px}
+#slots{margin-top:12px}
+@media(max-width:940px){.mode{display:none}nav button{padding-inline:8px}}
+@media(max-width:740px){
+  header{height:auto;display:flex;flex-wrap:wrap;gap:6px;padding-block:8px}
+  nav{order:2;width:100%;justify-content:space-between;gap:4px}
+  nav button{font-size:12px;padding:8px 4px;flex:auto}
+  #new{font-size:12px}dialog{padding:16px}
+  .actions{gap:6px}.actions button{padding:8px;font-size:12px}
+  .inline>*{min-width:105px}footer{padding-bottom:26px}
+}
+@media(max-width:385px){nav button,#new{font-size:11px}nav{flex-wrap:wrap}.steps button{padding-inline:6px}}

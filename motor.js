@@ -31,7 +31,7 @@ globalThis.CivilSim = (() => {
   }
   const resources = ['Arcilla','Piedra','Madera','Fibras','Sílex','Sal','Cobre','Estaño',
     'Oro','Obsidiana','Juncos','Frutos','Grano','Pastos','Agua dulce','Resinas',
-    'Pigmentos','Caza','Pesca','Algas'];
+    'Pigmentos','Caza','Pesca','Algas','Lino','Caña','Tierra fértil','Basalto','Caliza','Lana','Ámbar','Arena','Cedro','Ocre'];
   const regions = [
     ['Baja Mesopotamia',45,32],['Valle del Nilo',31,26],['Cuenca del Indo',71,29],
     ['Río Amarillo',112,35],['Valle de Oaxaca',-96,17],['Andes centrales',-76,-11],
@@ -93,7 +93,7 @@ globalThis.CivilSim = (() => {
       const y=(Math.floor(id/cols)+.27+.46*random(19,id,1))*180/rows;
       const land=onLand(rings,x,y);
       const resource=resources[(land?0:18)+Math.floor(random(seed,id,2)*(land?18:2))];
-      return {id,x,y,land,resource};
+      return {id,x,y,land,resource:large&&land&&random(seed,id,57)<.34?resources[20+Math.floor(random(seed,id,58)*10)]:resource};
     });
     for(const cell of cells) territory(cell,cells,rows,cols);
     const pool=cells.filter(c=>c.land && c.y>21 && c.y<147);
@@ -116,6 +116,9 @@ globalThis.CivilSim = (() => {
     });
     const world={seed,large,stress,day:0,cells,groups,focus:groups[0].id,
       trips:[],moves:[],travelConsumed:0};
+    Intercambio.init(world);
+    for(const g of groups)Intercambio.join(world,g);
+    for(const g of groups)Sociedades.start(world,g);
     review(world);
     return world;
   }
@@ -194,12 +197,13 @@ globalThis.CivilSim = (() => {
   }
   function planWork(world,g,m,period) {
     const site=world.cells[g.id];
-    const climate=Math.round(season[m]*(90-site.y)/70);
+    const climate=Math.round(season[m]*(90-site.y)/70)||0;
     const {rain,drought}=weather(world,site,period);
     const days=Math.floor(g.stock/Math.max(1,g.people));
     const effort=days<30?100:days>75?65:85;
     const workers=Math.round(g.adults*effort/100);
-    const potential=Math.min(g.capacity*1.15,workers*(g.yieldBase+climate+rain)/49);
+    const experience=Math.floor(g.society.skills.length/10);
+    const potential=Math.min(g.capacity*1.15,workers*(g.yieldBase+climate+rain+experience)/49);
     const daily=Math.floor(potential*(drought?.46:.72));
     const plots=Math.floor(potential*.14);
     const water=Math.round(plots*(drought?.22:1+rain/100));
@@ -227,6 +231,7 @@ globalThis.CivilSim = (() => {
       day:world.day,arrival:world.day+duration};
     g.lastDeparture={...trip};
     world.trips.push(trip);
+    Intercambio.record(world,g,"Migración",people+" personas partieron con "+stock+" raciones.",to);
     return true;
   }
   function travel(world,interval) {
@@ -249,8 +254,13 @@ globalThis.CivilSim = (() => {
       host.immigrants+=t.people;host.people+=t.people;
       host.children+=t.children;host.adults+=t.adults;host.elders+=t.elders;
       host.stock+=t.stock;host.received+=t.stock;
+      if(founded){
+        Intercambio.join(world,host);
+        Sociedades.start(world,host,world.groups.find(g=>g.id===t.from));
+      }
       host.lastArrival={...t,founded};
       world.moves.unshift(host.lastArrival);
+      Intercambio.record(world,host,founded?"Fundación":"Llegada",t.people+" personas llegaron con "+t.stock+" raciones.",t.from);
       if(world.moves.length>12)world.moves.pop();
       planWork(world,host,m,date.getUTCFullYear()*12+m);
     }
@@ -288,10 +298,16 @@ globalThis.CivilSim = (() => {
       if(world.day && g.people) {
         if(m%3===0)harvest(g,world.day);
         demographics(world,g,period);
+        Sociedades.monthly(world,g);
       }
     }
     if(world.day)migrate(world,period);
     for(const g of world.groups)planWork(world,g,m,period);
+    if(world.day && m===0){
+      const sites=new Map(world.groups.map(g=>[g.id,g]));
+      for(const g of [...world.groups].sort((a,b)=>a.id-b.id))Sociedades.annual(world,g,sites);
+    }
+    if(world.day && m%3===0)Intercambio.open(world,random);
   }
   function advance(world,target) {
     if (!Number.isSafeInteger(target) || target<world.day || !Number.isFinite(+dateAt(target)))
@@ -301,6 +317,7 @@ globalThis.CivilSim = (() => {
       const boundary=next(world.day-d.getUTCDate()+1,'month');
       let end=Number.isFinite(boundary)?Math.min(boundary,target):target;
       for(const t of world.trips)end=Math.min(end,t.arrival);
+      end=Intercambio.boundary(world,end);
       const interval=end-world.day;
       for(const g of world.groups) {
         const production=interval*g.plan.daily;
@@ -313,6 +330,7 @@ globalThis.CivilSim = (() => {
       travel(world,interval);
       world.day+=interval;
       if(world.trips.length)arrive(world);
+      Intercambio.due(world,random);
       if(world.day===boundary) review(world);
     }
     return world;
@@ -325,5 +343,5 @@ globalThis.CivilSim = (() => {
     world.anchor=anchor;
     return world;
   }
-  return {create,advance,step,dateAt,next,label,distance,resources,irrigate,harvest,consume,dispatch,travel,arrive};
+  return {random,create,advance,step,dateAt,next,label,distance,resources,irrigate,harvest,consume,dispatch,travel,arrive};
 })();

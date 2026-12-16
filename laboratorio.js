@@ -1,0 +1,138 @@
+'use strict';
+globalThis.Laboratorio=(()=>{
+  const version='CivilSim/0E.1',phase='apertura resuelta';
+  function audit(w) {
+    const errors=[];
+    let food=0,people=0,goods=0,payments=0;
+    for(const g of w.groups){
+      const e=g.econ;
+      if(g.people!==g.children+g.adults+g.elders ||
+        g.people!==g.initialPeople+g.births-g.deaths+g.immigrants-g.emigrants ||
+        g.stock!==g.initial+g.produced+g.received+e.bought-g.sent-e.sold-g.consumed ||
+        g.demand!==g.consumed+g.missing || e.goods!==e.initial+e.made+e.earned-e.paid-e.used ||
+        ![g.children,g.adults,g.elders,g.stock,g.crop,e.goods,e.held,e.goods-e.held]
+          .every(n=>Number.isSafeInteger(n)&&n>=0))errors.push('Balance local · '+g.name);
+      food+=g.sent-g.received+e.sold-e.bought;
+      people+=g.emigrants-g.immigrants;
+      goods+=e.earned-e.paid;payments+=e.held;
+    }
+    for(const t of w.trips){
+      people-=t.people;food-=t.stock;
+      if(t.arrival<=w.day||t.stock<0||t.people!==t.adults+t.elders+t.children)errors.push('Viaje inválido');
+    }
+    for(const c of w.market.cargo)food-=c.quantity;
+    for(const o of w.market.orders)payments-=o.payment;
+    if([w.market.orders,w.market.cargo,w.market.reports].some(list=>list.some(o=>o.due<=w.day)))
+      errors.push('Evento vencido');
+    if(food!==w.travelConsumed+w.market.lost)errors.push('Alimentos en viaje');
+    if(people)errors.push('Población en viaje');
+    if(goods||payments)errors.push('Bienes o pagos');
+    return errors;
+  }
+  function metrics(w) {
+    const active=w.groups.filter(g=>g.people);
+    const sum=f=>w.groups.reduce((n,g)=>n+f(g),0);
+    const terms=sum(g=>g.politics.terms-1);
+    const unions=new Map();
+    for(const g of active)unions.set(g.society.union,(unions.get(g.society.union)||0)+1);
+    const assets=active.map(g=>g.econ.goods/g.people).sort((a,b)=>a-b);
+    const total=assets.reduce((n,x)=>n+x,0);
+    const gini=total?assets.reduce((n,x,i)=>n+(2*i+1-assets.length)*x,0)/(assets.length*total):null;
+    return {day:w.day,seed:w.seed,people:sum(g=>g.people)+w.trips.reduce((n,t)=>n+t.people,0),
+      groups:active.length,created:w.groups.filter(g=>g.founded).length,empty:w.groups.length-active.length,
+      polities:unions.size,largest:Math.max(0,...unions.values()),splits:sum(g=>Number(g.society.split!==null)),
+      goods:sum(g=>g.econ.goods),gini,delivered:w.market.delivered,lost:w.market.lost,
+      deals:w.market.exchanges,missing:sum(g=>g.missing),terms,termYears:terms?sum(g=>g.politics.closedDays)/365.2425/terms:null,
+      skills:new Set(active.flatMap(g=>g.society.skills)).size,shared:sum(g=>g.society.uptake),
+      pacts:sum(g=>g.politics.pacts)/2,disputes:sum(g=>g.politics.conflicts),errors:audit(w)};
+  }
+  function run({seed,large,stress,years},coasts) {
+    const start=performance.now(),w=CivilSim.create(seed,coasts,large,stress),checks=[];
+    for(let year=1,day=0;year<=years;year++){
+      day=CivilSim.next(day,'year');
+      if(year%100===0||year===years){
+        CivilSim.advance(w,day);
+        const sample=metrics(w);
+        checks.push({year,people:sample.people,errors:sample.errors});
+      }
+    }
+    return {...metrics(w),checks,ms:Math.round(performance.now()-start)};
+  }
+  // La geometría es inmutable para esta versión. Se reconstruye con el perfil inicial.
+  function state(w) {
+    const {cells,...mutable}=w;
+    if(mutable.anchor===undefined)delete mutable.anchor;
+    return mutable;
+  }
+  function checkpoint(w,selected) {
+    const errors=audit(w);
+    if(errors.length)throw Error(errors.join(' · '));
+    return {version,phase,selected,world:state(w)};
+  }
+  async function checksum(body){
+    const bytes=new TextEncoder().encode(body);
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+  }
+  async function pack(save){
+    const body=JSON.stringify(save);
+    return JSON.stringify({body,hash:await checksum(body)});
+  }
+  async function unpack(raw){
+    const data=JSON.parse(raw);
+    if(typeof data?.body!=='string'||await checksum(data.body)!==data.hash)throw Error('Archivo incompleto o alterado');
+    const point=JSON.parse(data.body);
+    if(point.version!==version||point.phase!==phase)throw Error('Formato de partida incompatible');
+    const w=point.world;
+    if(!Number.isInteger(w.seed)||w.seed<0||w.seed>4294967295||typeof w.large!=='boolean'||
+      typeof w.stress!=='boolean'||!Number.isInteger(w.day)||w.day<0||!Number.isFinite(+CivilSim.dateAt(w.day))||
+      !Number.isInteger(point.selected)||point.selected<0||point.selected>=(w.large?10000:5000)||
+      (w.anchor!==undefined && (!Number.isInteger(w.anchor)||w.anchor<1||w.anchor>31))||
+      audit(w).length)throw Error('Punto de recuperación inválido');
+    return point;
+  }
+  function restore(point,coasts,verify=false) {
+    const source=point.world;
+    const initial=CivilSim.create(source.seed,coasts,source.large,source.stress);
+    if(verify){
+      // Un archivo externo no introduce textos, eventos ni reglas en el mundo.
+      if(source.day>3652500)throw Error('La importación admite hasta 10.000 años');
+      CivilSim.advance(initial,source.day);
+      initial.anchor=source.anchor;
+      if(JSON.stringify(state(initial))!==JSON.stringify(source))throw Error('El archivo no reproduce la trayectoria');
+      return initial;
+    }
+    return {...initial,...source};
+  }
+  function database(){
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('civilsim-observador-0e',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('partidas');
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+      req.onblocked=()=>reject(Error('Otra pestaña tiene una versión anterior'));
+    });
+  }
+  function read(db,id) {
+    return new Promise((resolve,reject)=>{
+      const req=db.transaction('partidas').objectStore('partidas').get(id);
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+  }
+  function write(db,id,revision,raw){
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('partidas','readwrite'),store=tx.objectStore('partidas');
+      const req=store.get(id);
+      let stale=false;
+      req.onsuccess=()=>{
+        const old=req.result;
+        if((old?.revision??0)!==revision){stale=true;tx.abort();return}
+        store.put({revision:revision+1,raw,previous:old?.raw},id);
+      };
+      tx.oncomplete=()=>resolve(revision+1);
+      tx.onabort=()=>reject(Error(stale?'Hay otra revisión abierta. Recargá para continuar.':'No se pudo guardar. Exportá tu avance.'));
+    });
+  }
+  return {audit,metrics,run,state,checkpoint,pack,unpack,restore,database,read,write};
+})();
