@@ -35,9 +35,81 @@ globalThis.Regiones=(()=>{
       row('Erosión acumulada',r.erosion+' / 8')+row('Estado del cultivo',g.plan.drought?'Sequía':'Lluvia variable')+
       row('Producción en curso',g.crop.toLocaleString('es-AR')+' raciones');
   }
+  function bridge(w,g){
+    const b=g.region.bridge,o=b.order;
+    const known=!Gobierno.limited(w)||b.receipts.length===2;
+    let s=title('El puente y la sentencia')+note(b.opened?'Paso abierto desde el '+D(b.opened):
+      'Paso cortado · La obra necesita 60 UM. Cada oficina custodia 50 y recibió un pedido de 30. Los despachos nuevos esperan la reapertura.');
+    s+=known||!o?stats([['Fondo',b.funds[0]+b.funds[1]],['Proveedor',b.provider],['Jornales',b.wages],['Reclamo',b.claim]]):
+      note('Último saldo confirmado antes de la orden · 100 UM. Faltan constancias para conciliar el fondo.');
+    if(!o)return s+'<p>La norma exige autorización de la asamblea. Sin ella, la suspensión del tribunal llega en dos días. Cada oficina responde según su dependencia política y la presión por alimentos.</p>'+
+      act('vote','Pedir una votación · 7 días · mayoría de 3 sobre 5')+
+      act('stay','Acatar la suspensión · mantener el fondo')+
+      act('insist','Insistir con los giros · decisión en 3 días')+
+      act('rush','Enviar la orden urgente · 1 día · 1 bien','',!free(g));
+    s+=row('Orden de '+o.author,D(o.day))+row(o.type==='vote'?'Votación':'Resolución de las oficinas',D(o.due));
+    if(o.type!=='vote')s+=row('Notificación judicial',D(o.notice));
+    for(const [i,office] of Acuerdos.offices.entries()){
+      const d=b.receipts.find(x=>x.index===i)??(known?b.decision?.[i]:null);
+      s+=row(office,d?(d.paid?'Giró '+d.paid+' UM':'Retuvo el giro'):'Sin constancia');
+    }
+    if(known)s+=row('Avance de obra',b.wages*100/60+' %')+progress(b.wages,60)+
+      (b.opened?'':'<p>El proveedor paga 15 UM por cuatro jornadas en cada cierre mensual con fondos, personal y ambas constancias. La restitución suspende los trabajos.</p>');
+    if(b.review)s+=note(({inspect:'Revisión de constancias',ratifyBridge:'Sesión de la asamblea',returnFunds:'Dictamen judicial',recover:'Cobro al proveedor'})[b.review.type]+' · '+D(b.review.due));
+    else if(b.receipts.length===2){
+      if(!b.authorized)s+=act('ratifyBridge','Solicitar autorización para completar la obra · 7 días')+
+        (!b.restitution&&b.provider+b.wages?act('returnFunds','Pedir restitución · 2 días para el fallo y 3 para cobrar'):'');
+      if(!b.inspected)s+=act('inspect','Revisar ambas oficinas · 2 días del escribiente');
+    }
+    if(b.claim)s+=note('Quedan '+b.claim+' UM por recuperar. Los jornales abonados siguen en manos de los trabajadores.');
+    if(b.history.length)s+=title('Actuaciones conocidas')+b.history.slice(0,10).map(x=>'<p>'+D(x.day)+' · '+x.text+'</p>').join('');
+    return s;
+  }
+  function currency(w,g){
+    const f=g.region.fx;
+    if(!f)return g.civic.money?title('Comercio en divisas')+
+      '<p>El gremio aporta 48 UM propias. La licencia requiere tres apoyos y dos bienes de la comunidad.</p>'+
+      act('charter','Autorizar al gremio · 2 bienes','',free(g)<2||H.closed(g)||Gobierno.seats(g,'coin')<3):'';
+    const p=f.pending,unit=Acuerdos.unit(g),accounts=Object.values(f.accounts);
+    let s=title('Comercio en divisas · '+unit)+
+      stats([['Caja',f.cash],['En garantía',f.held],['Comisiones',accounts.reduce((n,a)=>n+a.fees,0)],['Bienes libres',free(g)]]);
+    if(p)s+=note(name(w,p.id)+' · Esperando respuesta hasta el '+D(p.day+2*p.delay)+'.');
+    else if(f.history.length)s+=note(f.history[0].text);
+    for(const c of w.market.cargo.filter(c=>c.to===g.id&&c.paidIn))
+      s+=row('En camino · '+name(w,c.from),'900 raciones · '+D(c.due));
+    s+='<p>Cada pedido es por 1.000 raciones. Llegan 900 después de la merma. El vendedor verifica el excedente al recibir la orden. El cambio cuesta más si al corresponsal le quedan pocas divisas.</p>';
+    if(!g.econ.routes.length)s+=note('Explorá para abrir una ruta con otra sociedad.');
+    const routes=[...g.econ.routes].sort((x,y)=>Number(!!f.accounts[y.id])-Number(!!f.accounts[x.id]));
+    for(const r of routes){
+      const a=f.accounts[r.id],q=a?.quote,unitPeer='UM-'+(r.id+1),delay=r.path.length;
+      const blocked=!!p||H.closed(g)||g.politics.bans[r.id]>w.day;
+      const fresh=q&&w.day+delay<=q.until;
+      s+='<section class="lane"><b>'+name(w,r.id)+'</b> · '+unitPeer+
+        row('Ida y vuelta del correo',2*delay+' días');
+      if(a)s+=row('Reserva del corresponsal',a.reserve+' '+unitPeer)+
+        row('Cobros del proveedor',a.seller+' '+unitPeer+' · '+a.direct+' '+unit);
+      if(q)s+=row('Informe del '+D(q.day),q.stock?'Había excedente':'Sin excedente')+
+        row('Vence en destino',D(q.until))+
+        (fresh?'':note('La orden ya no llega a tiempo. Pedí otro precio.'));
+      if(fresh){
+        if(q.available){
+          const total=Acuerdos.cost(q,false);
+          s+=row('6 divisas × '+q.rate+' + '+q.fee+' de comisión',total+' '+unit)+
+            act('buy','Importar con cambio · '+total+' UM',r.id,blocked||f.cash<total);
+        }else s+=note('Sin divisas. Una exportación permite reponerlas.');
+        if(q.direct)s+=act('direct','Pagar en moneda propia · 12 UM sin comisión',r.id,blocked||f.cash<12);
+        else s+='<p>Para pagar en moneda propia hace falta un pacto o un reparto de dos plazas por parte.</p>';
+        if(a.seller>=6&&a.local>=12)s+=act('export','Exportar 1 bien · recibir '+(12-q.fee)+' UM y reponer 6 divisas',r.id,blocked||free(g)<1);
+      }
+      if(!fresh)s+=act('quote','Pedir cotización a '+name(w,r.id)+' · 1 bien',r.id,blocked||free(g)<1);
+      s+='</section>';
+    }
+    if(f.history.length)s+='<details><summary>Libro del gremio</summary>'+f.history.map(x=>'<p>'+D(x.day)+' · '+name(w,x.peer)+' · '+x.author+' · '+x.text+'</p>').join('')+'</details>';
+    return s;
+  }
   function province(w,g){
     const r=g.region,o=r.office,t=r.traditions.find(x=>x.living);
-    let s=row('Bienes disponibles',free(g));
+    let s=(r.bridge?bridge(w,g):'')+row('Bienes disponibles',free(g));
     if(o){
       s+=title('Oficina comercial · '+(o.opened?'abierta':'cerrada'))+progress(o.done,5)+
         row('Reconstrucción',o.done*20+' %')+row('Bienes / jornadas consumidas',o.used+' / '+o.labor);
@@ -65,12 +137,13 @@ globalThis.Regiones=(()=>{
   }
   function economy(w,g){
     const c=g.civic,p=c.plaza,f=c.finance;
-    if(!p)return title('Mercado regional')+
+    const exchange=currency(w,g);
+    if(!p)return exchange+title('Mercado regional')+
       note('En Hacienda habilitá el mercado con moneda local. Después podés autorizar al molino a revisar su precio cada mes.')+
       '<p>El costo de reposición es de 5 UM por saco. Cada cuatro sacos demandan un puesto de trabajo. Con ventas bajas quedan existencias y baja el margen. La falta de crédito puede reducir la producción.</p>'+
       act('prices','Habilitar precios variables','',!c.money);
     const last=p.history[0];
-    let s=title('Molino · '+p.unit)+
+    let s=exchange+title('Molino · '+p.unit)+
       (last?stats([['Precio',last.price],['Producción',last.produced],['Ventas',last.sold],['Puestos',last.jobs]])+
         note(last.reason+' · '+last.finance+' UM disponibles al planificar. Se usaron '+last.cost+' UM.')+
         row('Sacos en depósito',last.left)+row('Canasta de dos sacos y tela',last.index+' UM')+

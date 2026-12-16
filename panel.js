@@ -135,6 +135,8 @@ globalThis.PanelGobierno=(()=>{
       const r=g?.region;
       const routes=playing?g.econ.routes.filter(x=>x.capacity).length:0;
       $('sceneInfo').textContent=!playing?desc:r.mission?'Delegación en viaje hasta el '+date(r.mission.return):
+        r.bridge&&!r.bridge.opened?'Puente cerrado · Revisá los giros y las constancias en Región.':
+        r.fx?.pending?'Gestión comercial en curso · Consultá Mercado.':
         Historia.closed(g)?'Oficina cerrada · '+r.office.done*20+' % de avance':
         routes?(routes===1?'1 ruta descubierta':routes+' rutas descubiertas')+'. Revisá los permisos en Explorar.':
         r.visits[0]?.result||desc;

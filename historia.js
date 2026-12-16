@@ -5,6 +5,8 @@ globalThis.Historia=(()=>{
     world:['Mundo abierto',0,'Cada región responde al agua, a sus intercambios y a sus instituciones.'],
     islands:['Primer contacto',7,'Nueva Guinea · La comunidad conoce la navegación costera. Explorá para encontrar socios.'],
     monsoon:['Monzón débil',2,'Cuenca del Indo · Menos lluvias durante seis meses. Compará cosechas y reservas.'],
+    exchange:['Dos monedas',0,'Baja Mesopotamia · En Mercado, pedí una cotización e importá alimentos con el capital del gremio.'],
+    bridge:['El puente y la sentencia',0,'Baja Mesopotamia · En Región, decidí cómo financiar la reparación frente a una suspensión judicial.'],
     port:['El puerto cerrado',0,'Baja Mesopotamia · Una crecida inutilizó la oficina comercial. Elegí cómo recuperar el paso.']
   };
   const authorities=['Consejo','Regencia','Delegación técnica'];
@@ -40,6 +42,9 @@ globalThis.Historia=(()=>{
     w.era={scenario,start:w.day,target:target.id,contacts:0};
     for(const g of w.groups)init(w,g);
     if(scenario==='islands')target.region.maritime=true;
+    if(scenario==='exchange')Acuerdos.charter(target);
+    if(scenario==='bridge')Acuerdos.bridge(target);
+    if((scenario==='bridge'||scenario==='exchange')&&target.id!==w.game?.active)Acuerdos.autonomous(w,target);
     if(scenario==='port'){
       damage(w,target);
       const skill=target.society.skills.pop();
@@ -132,7 +137,7 @@ globalThis.Historia=(()=>{
     g.region.office={done:0,materials:0,used:0,labor:0,ready:null,opened:null,history:[],suspended:false};
     tell(w,g,'Crecida','La oficina perdió sus registros de tránsito. Se suspendieron nuevos despachos.');
   }
-  const closed=g=>!!g.region?.office&&!g.region.office.opened;
+  const closed=g=>(!!g.region?.office&&!g.region.office.opened)||(!!g.region?.bridge&&!g.region.bridge.opened);
   function repair(o,workers,lots){
     o.materials+=lots;
     const built=Math.min(Math.floor(workers/2),o.materials,5-o.done);
@@ -140,7 +145,7 @@ globalThis.Historia=(()=>{
     return built;
   }
   function rebuild(w,g){
-    const r=g.region,o=r.office;if(!closed(g))return;
+    const r=g.region,o=r.office;if(!o||!closed(g))return;
     const available=Math.max(0,g.adults-r.duty-(g.civic?Gobierno.effects(g).busy:0));
     const mandate=r.authority===1?g.politics.regime==='Jefatura hereditaria':
       r.authority===2?g.society.skills.length>=1:g.politics.seats[0]+g.politics.seats[1]>=3;
@@ -210,6 +215,8 @@ globalThis.Historia=(()=>{
   }
   function order(w,g,type,value){
     const r=g.region;
+    if(['charter','quote','buy','export','direct'].includes(type))return Acuerdos.deal(w,g,type,value);
+    if(['insist','vote','rush','stay','inspect','ratifyBridge','returnFunds'].includes(type))return Acuerdos.instruction(w,g,type);
     if(type==='explore')return launch(w,g,value);
     if(type==='sail'){
       valid(!r.maritime&&!r.training&&g.adults>=8,'Ya hay un curso, se conoce la navegación o falta personal.');
@@ -222,13 +229,13 @@ globalThis.Historia=(()=>{
       return 'Se propuso compartir las cuatro plazas en partes iguales. Costo de gestión · un bien.';
     }
     if(type==='authority'){
-      valid(closed(g)&&[0,1,2].includes(value)&&value!==r.authority,'No corresponde cambiar el mandato.');
+      valid(r.office&&closed(g)&&[0,1,2].includes(value)&&value!==r.authority,'No corresponde cambiar el mandato.');
       valid(value!==1||g.politics.regime==='Jefatura hereditaria','Hace falta una jefatura hereditaria.');
       valid(value!==2||g.society.skills.length>=1,'Faltan prácticas locales.');
       spend(g,1);r.authority=value;return 'La reconstrucción quedó a cargo de '+authorities[value]+'.';
     }
     if(type==='pauseOffice'){
-      valid(closed(g)&&r.office.done<5,'La obra ya terminó.');
+      valid(r.office&&closed(g)&&r.office.done<5,'La obra ya terminó.');
       r.office.suspended=!r.office.suspended;
       return r.office.suspended?'Se reservarán los bienes para otros usos.':'Se reanuda la obra en el próximo cierre.';
     }
@@ -263,6 +270,8 @@ globalThis.Historia=(()=>{
   function monthly(w,g){
     const r=g.region;r.duty=0;if(!g.people)return;
     if(r.mission)r.duty=Math.min(8,Math.max(0,g.adults-(g.civic?Gobierno.effects(g).busy:0)));
+    if(r.bridge)Acuerdos.work(w,g);
+    if(r.bridge||r.fx)Acuerdos.autonomous(w,g);
     rebuild(w,g);culture(w,g);
     if(g.civic?.plaza&&g.people>=20)Plaza.round(w,g);
     if(!r.maritime&&g.society.skills.includes(8)){r.maritime=true;r.training=null}
@@ -281,13 +290,18 @@ globalThis.Historia=(()=>{
     }
   }
   function boundary(w,end){
-    for(const g of w.groups)for(const d of [g.region.mission?.due,g.region.talk?.due])if(d>w.day)end=Math.min(end,d);
+    for(const g of w.groups){
+      if(g.region.bridge||g.region.fx)end=Acuerdos.boundary(g,end,w.day);
+      for(const d of [g.region.mission?.due,g.region.talk?.due])if(d>w.day)end=Math.min(end,d);
+    }
     return end;
   }
   function tick(w){
     let sites;
     for(const g of w.groups){
       const r=g.region;
+      if(r.bridge)Acuerdos.bridgeTick(w,g);
+      if(r.fx)Acuerdos.currencyTick(w,g);
       if(r.mission?.due===w.day){
         sites??=new Map(w.groups.map(a=>[a.id,a]));mission(w,g,sites);
       }

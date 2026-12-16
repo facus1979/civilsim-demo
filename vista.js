@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=3b';
+  const lab=Laboratorio,workerURL='trabajador.js?v=3c';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   const fmt=n=>n.toLocaleString('es-AR');
   const stockDays=g=>g.people?Math.floor(g.stock/g.people):0;
@@ -347,13 +347,27 @@
         row('Trabajo en alimento',fmt(plan.workers))+row('Agua usada por día',fmt(plan.used))+
         row('Reserva inicial',fmt(g.initial))+row('Producción acumulada',fmt(g.produced))+
         row('Raciones recibidas',fmt(g.received))+row('Raciones enviadas',fmt(g.sent))+
-        row('Trueque recibido',fmt(g.econ.bought))+row('Trueque enviado',fmt(g.econ.sold))+
+        row('Comercio recibido',fmt(g.econ.bought))+row('Comercio enviado',fmt(g.econ.sold))+
         row('Consumo acumulado',fmt(g.consumed))+row('Demanda sin cubrir',fmt(g.missing))+
         row('Rendimiento base',g.yieldBase)+row('Ajuste estacional',plan.climate)+row('Variación de lluvias',plan.rain)+
         '<p>Últimas decisiones · jornadas para alimento</p>'+g.history.map(p=>row(sim.label(p.day),p.effort+' %')).join('')+'</details>';
     } else html+='<p>Territorio sin asentamiento.</p>';
     if(g?.region&&!foreign(g.id)){
       html+=Regiones.land(world,g);
+      if(g.region.bridge){
+        const b=g.region.bridge;
+        html+=row('Puente',b.opened?'Habilitado':'Cerrado');
+        if(!limited()||!b.order||b.receipts.length===2)
+          html+=row('Fondo / proveedor / jornales',[b.funds[0]+b.funds[1],b.provider,b.wages].join(' / '));
+        else html+=row('Constancias recibidas',b.receipts.length+' / 2');
+      }
+      if(g.region.fx){
+        const f=g.region.fx;
+        html+=row('Gremio · caja / garantía',f.cash+' / '+f.held+' UM');
+        if(!limited()&&f.pending?.shipped)html+=row('Despacho aún sin aviso',f.pending.shipped+' raciones');
+        if(!limited())for(const [id,a] of Object.entries(f.accounts))
+          html+=row('Divisas · '+known(+id)?.name,a.reserve+' en reserva · '+a.seller+' del vendedor');
+      }
       if(g.region.office)html+=row('Oficina comercial',Historia.closed(g)?g.region.office.done*20+' % reconstruido':'Abierta');
       if(g.civic?.plaza)html+=row('En el molino',g.civic.plaza.store+' sacos');
       for(const t of g.region.traditions.slice(0,3))html+=row(Historia.interpretations[t.school],t.living?'Vigente':'Interrumpida');
@@ -403,7 +417,7 @@
       $('cell').max=world.cells.length;
     }else Object.assign(world,data);
     if(world.game?.pending)running=false;
-    if(world.era&&data.cells&&world.era.scenario==='islands')$('layer').selectedIndex=5;
+    if(world.era&&data.cells&&['islands','exchange'].includes(world.era.scenario))$('layer').selectedIndex=5;
     if(world.game&&!data.cells&&former!==world.game.active)selected=world.game.active;
     if(limited()&&!known(selected))selected=world.game.active;
     const choices=roster();

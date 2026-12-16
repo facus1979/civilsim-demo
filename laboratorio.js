@@ -16,6 +16,13 @@ globalThis.Laboratorio=(()=>{
           const b=w.groups.find(x=>x.id===a.id)?.econ.routes.find(t=>t.id===g.id);
           if(!b||b.capacity+a.capacity!==4||a.path[0]!==g.id||a.path.at(-1)!==a.id)errors.push('Ruta · '+g.name);
         }
+        if(r?.bridge||r?.fx){
+          if(!Acuerdos.audit(g))errors.push('Fondo o cambio · '+g.name);
+          const p=r.fx?.pending;
+          if(p?.type==='export'&&(!p.sent||p.refusal))goods++;
+          if(p?.shipped)food-=p.shipped;
+          if(p?.due<=w.day||r.bridge?.review?.due<=w.day)errors.push('Trámite vencido · '+g.name);
+        }
         if(c?.plaza&&!Plaza.audit(g))errors.push('Mercado · '+g.name);
       }
       if(c){
