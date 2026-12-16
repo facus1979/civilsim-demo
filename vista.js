@@ -2,9 +2,9 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const storage='civilsim.0a.inicio.v1';
+  const storage='civilsim.0b.inicio.v1';
   const fmt=n=>n.toLocaleString('es-AR');
-  const stockDays=g=>Math.floor(g.stock/g.people);
+  const stockDays=g=>g.people?Math.floor(g.stock/g.people):0;
   const label=id=>'Territorio '+(id+1);
   let world, selected, running=false, busy=true, worker, fallback=false;
   let width,height,scale,zoom=1, cx=180,cy=90,drag;
@@ -81,15 +81,22 @@
       }
       ctx.textAlign='start';
     }
+    for(const t of world.trips) {
+      const a=world.cells[t.from],b=world.cells[t.to];
+      if(Math.abs(a.x-b.x)>180)continue;
+      ctx.beginPath();ctx.moveTo(...point(a));ctx.lineTo(...point(b));
+      ctx.strokeStyle='#fff4be';ctx.lineWidth=2;ctx.stroke();
+    }
     for(const group of world.groups) {
+      if(!group.people)continue;
       const [x,y]=point(world.cells[group.id]);
-      const warning=stockDays(group)<30;
+      const warning=layer===4?group.plan.drought:stockDays(group)<30;
       const radius=layer===1?2+Math.min(8,stockDays(group)/12):width<500?2.6:3.5;
       ctx.beginPath();
       if(warning) {
         ctx.moveTo(x,y-radius-1);ctx.lineTo(x+radius+1,y);ctx.lineTo(x,y+radius+1);ctx.lineTo(x-radius-1,y);ctx.closePath();
       } else ctx.arc(x,y,radius,0,2*Math.PI);
-      ctx.fillStyle=warning?'#ffbe6c':'#81f6d4';ctx.fill();
+      ctx.fillStyle=layer===4?(warning?'#ff916a':'#8bd5ff'):(warning?'#ffbe6c':'#81f6d4');ctx.fill();
       ctx.strokeStyle='#05232c';ctx.lineWidth=1.2;ctx.stroke();
     }
     const [x,y]=point(world.cells[selected]), g=world.groups.find(g=>g.id===selected);
@@ -113,6 +120,7 @@
     const pos=screenToWorld(x,y);
     let closest=null,limit=100;
     for(const g of world.groups) {
+      if(!g.people)continue;
       const [a,b]=point(world.cells[g.id]), dist=(a-x)**2+(b-y)**2;
       if(dist<limit){limit=dist;closest=g.id}
     }
@@ -133,7 +141,7 @@
       const id=hit(e.offsetX,e.offsetY), tip=$('tip');tip.hidden=id===undefined;
       if(id===undefined)return;
       const g=world.groups.find(g=>g.id===id);
-      tip.textContent=g?g.name+' · '+stockDays(g)+' días':label(id)+' · '+world.cells[id].resource;
+      tip.textContent=g?.people?g.name+' · '+stockDays(g)+' días'+(g.plan.drought?' · Sequía':''):label(id)+' · '+world.cells[id].resource;
       tip.style.left=clamp(e.offsetX+12,0,width-tip.offsetWidth)+'px';
       tip.style.top=Math.max(0,e.offsetY-38)+'px';
     }
@@ -161,7 +169,8 @@
     const dots='<span><i class="dot"></i>30 días o más</span><span><i class="dot warn"></i>Menos de 30</span>';
     $('key').innerHTML=[dots,dots+' · Tamaño según reserva',
       'Ocre · minerales y suelo / Verde · flora y fauna / Celeste · agua dulce',
-      'Límites de simulación · Sin fronteras políticas'][$('layer').selectedIndex];
+      'Límites de simulación · Sin fronteras políticas',
+      '<span><i class="dot wet"></i>Sin sequía</span><span><i class="dot dry"></i>En sequía</span>'][$('layer').selectedIndex];
     draw();
   };
   function select(id) {
@@ -171,13 +180,28 @@
   }
   $('place').onchange=e=>{if(e.target.value!=='')select(Number(e.target.value))};
   $('lookup').onsubmit=e=>{e.preventDefault();select(Number($('cell').value)-1)};
-  $('info').onclick=e=>{if(e.target.dataset.id)select(+e.target.dataset.id)};
+  $('flows').onclick=$('info').onclick=e=>{if(e.target.dataset.id)select(+e.target.dataset.id)};
+  function route(id,text) {
+    const name=world.groups.find(g=>g.id===id)?.name??label(id);
+    return '<button class="route" data-id="'+id+'">'+text+' '+name+' ↗</button>';
+  }
+  function nextHarvest(day) {
+    const date=sim.dateAt(day);
+    let first=day-date.getUTCDate()+1;
+    for(let i=date.getUTCMonth()%3;i<3;i++)first=sim.next(first,'month');
+    return sim.label(first);
+  }
   function row(name,v){return '<div class="row"><span>'+name+'</span><b>'+v+'</b></div>'}
   function render() {
     const {groups,day,cells}=world, cell=cells[selected];
     $('date').textContent=sim.label(day);
-    $('stats').innerHTML=[[groups.length,'Grupos'],[groups.reduce((n,g)=>n+g.people,0),'Habitantes'],
-      [groups.filter(g=>stockDays(g)<30).length,'En alerta']].map(([n,t])=>'<div><strong>'+fmt(n)+'</strong>'+t+'</div>').join('');
+    const active=groups.filter(g=>g.people);
+    const traveling=world.trips.reduce((n,t)=>n+t.people,0);
+    $('stats').innerHTML=[[active.length,'Grupos'],[groups.reduce((n,g)=>n+g.people,traveling),'Habitantes'],
+      [active.filter(g=>stockDays(g)<30).length,'En alerta']].map(([n,t])=>'<div><strong>'+fmt(n)+'</strong>'+t+'</div>').join('');
+    const move=world.trips[0]??world.moves[0];
+    $('flows').innerHTML='<b>'+fmt(traveling)+'</b> en viaje · <b>'+active.filter(g=>g.plan.drought).length+
+      '</b> grupos en sequía'+(move?route(move.to,world.trips.length?'En camino a':'Última llegada a'):'');
     const g=groups.find(g=>g.id===selected);
     $('place').value=g?String(selected):'';
     if(document.activeElement!==$('cell')) $('cell').value=selected+1;
@@ -187,29 +211,45 @@
     let html='';
     if(g) {
       const days=stockDays(g), plan=g.plan;
-      html+='<div class="metric '+(days<30?'risk':'')+'"><strong>'+days+' días</strong> de reserva'+
-        '<div class="bar"><div style="width:'+Math.min(100,days)+'%"></div></div></div>';
+      html+=g.people?'<div class="metric '+(days<30?'risk':'')+'">'+(plan.drought?'<span class="badge">Sequía</span>':'')+'<strong>'+days+' días</strong> de reserva'+
+        '<div class="bar"><div style="width:'+Math.min(100,days)+'%"></div></div></div>':'<p>Sin habitantes desde '+sim.label(g.abandoned)+'.</p>';
       html+=row('Población',fmt(g.people))+row('Raciones disponibles',fmt(g.stock))+
-        row('Producción diaria',fmt(plan.daily))+row('Demanda diaria',fmt(g.people));
+        row('Alimento diario',fmt(plan.daily))+row('Demanda diaria',fmt(g.people));
+      if(g.people) {
+        html+=row('Cultivo pendiente',fmt(g.crop))+row('Próxima cosecha',nextHarvest(day));
+        if(g.harvest)html+=row('Última cosecha',fmt(g.harvest.food)+' raciones');
+        if(g.lastMonth)html+=row('Faltante del mes anterior',fmt(g.lastMonth.gap));
+      }
+      const out=g.lastDeparture,inc=g.lastArrival;
+      if(out)html+=route(out.to,sim.label(out.day)+' · Salieron '+fmt(out.people)+' hacia');
+      if(inc)html+=route(inc.from,sim.label(inc.arrival)+' · Llegaron '+fmt(inc.people)+' desde');
       const reason=plan.days<30?'intensificó la producción':plan.days>75?'liberó tiempo para otras tareas':'mantuvo el esfuerzo habitual';
-      html+='<h3>Decisión local</h3><div class="note">Con '+plan.days+' días de reserva al iniciar el mes, la comunidad '+reason+'. Destina el '+plan.effort+' % de sus jornadas al alimento.</div>';
+      if(g.people)html+='<h3>Decisión local</h3><div class="note">Con '+plan.days+' días de reserva al evaluar el trabajo, la comunidad '+reason+'. Destina el '+plan.effort+' % de sus jornadas al alimento.'+(plan.drought?' La sequía reduce el agua de riego y el alimento diario.':'')+'</div>';
       html+='<details '+(expanded?'open':'')+'><summary>Balance e historial</summary>'+
+        row('Inicio',sim.label(g.founded))+row('Población inicial',fmt(g.initialPeople))+
+        row('Menores / adultos / mayores',[g.children,g.adults,g.elders].map(fmt).join(' / '))+
+        row('Nacimientos / muertes',fmt(g.births)+' / '+fmt(g.deaths))+
+        row('Llegadas / salidas',fmt(g.immigrants)+' / '+fmt(g.emigrants))+
+        row('Trabajo en alimento',fmt(plan.workers))+row('Agua usada por día',fmt(plan.used))+
         row('Reserva inicial',fmt(g.initial))+row('Producción acumulada',fmt(g.produced))+
+        row('Raciones recibidas',fmt(g.received))+row('Raciones enviadas',fmt(g.sent))+
         row('Consumo acumulado',fmt(g.consumed))+row('Demanda sin cubrir',fmt(g.missing))+
         row('Rendimiento base',g.yieldBase)+row('Ajuste estacional',plan.climate)+row('Variación de lluvias',plan.rain)+
         '<p>Últimas decisiones · jornadas para alimento</p>'+g.history.map(p=>row(sim.label(p.day),p.effort+' %')).join('')+'</details>';
-    } else html+='<p>Sin comunidad asignada en este escenario.</p>';
+    } else html+='<p>Territorio sin asentamiento.</p>';
+    const incoming=world.trips.find(t=>t.to===selected);
+    if(incoming) html+='<p>Se esperan '+fmt(incoming.people)+' personas el '+sim.label(incoming.arrival)+'. Quedan '+fmt(incoming.stock)+' raciones en viaje.</p>'+route(incoming.from,'Origen ·');
     html+='<h3>'+label(selected)+'</h3>'+row(cell.land?'Tierra · recurso':'Agua · recurso',cell.resource)+
       '<div class="muted">Vecinos</div><div class="neighbors">'+cell.neighbors.map(n=>'<button data-id="'+n+'">'+(n+1)+'</button>').join('')+'</div>';
     info.innerHTML=html;
     if(focused) info.querySelector(focused.dataset.id?'button[data-id="'+focused.dataset.id+'"]':'summary')?.focus({preventScroll:true});
-    $('seedLabel').textContent='0A · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios';
+    $('seedLabel').textContent='0B · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
     draw();
   }
   function persist(){
     try{
-      const {seed,large,day,anchor}=world;
-      localStorage.setItem(storage,JSON.stringify({seed,large,day,selected,anchor}));
+      const {seed,large,stress,day,anchor}=world;
+      localStorage.setItem(storage,JSON.stringify({seed,large,stress,day,selected,anchor}));
       $('save').textContent='Avance guardado';
     }catch{$('save').textContent='Sin guardado local'}
   }
@@ -217,9 +257,10 @@
     if(data.cells) {
       world=data;oldLayers=null;zoom=1;
       if(!world.cells[selected]) selected=world.groups[0].id;
-      $('place').replaceChildren(new Option('Elegir comunidad…',''),...world.groups.map(g=>new Option(g.name,g.id)));
       $('cell').max=world.cells.length;
     } else Object.assign(world,data);
+    if(data.cells || $('place').options.length!==world.groups.length+1)
+      $('place').replaceChildren(new Option('Elegir comunidad…',''),...world.groups.map(g=>new Option(g.name,g.id)));
     busy=false;controls();render();persist();
   }
   function start(options) {
@@ -227,13 +268,13 @@
     fallback=false;
     function local(){
       fallback=true;
-      const state=sim.create(options.seed,coasts,options.large);
+      const state=sim.create(options.seed,coasts,options.large,options.stress);
       state.anchor=options.anchor;
       receive(sim.advance(state,options.day));
     }
     if(location.protocol==='file:'||!window.Worker) return local();
     try {
-      worker=new Worker('trabajador.js');
+      worker=new Worker('trabajador.js?v=0b1');
       let initialized=false;
       worker.onmessage=e=>{initialized=true;receive(e.data)};
       worker.onerror=()=>{
@@ -271,11 +312,12 @@
   for(const b of document.querySelectorAll('[data-step]')) b.onclick=()=>step(b.dataset.step);
   $('new').onclick=()=>{
     running=false;controls();$('seed').value=world.seed;
+    $('climate').value=world.stress?'dry':'base';
     $('size').value=world.large?'large':'base';$('setup').showModal();
   };
   $('restart').onsubmit=e=>{
     e.preventDefault();$('setup').close();
-    start({seed:+$('seed').value,large:$('size').value==='large',day:0});
+    start({seed:+$('seed').value,large:$('size').value==='large',stress:$('climate').value==='dry',day:0});
   };
   $('about').onclick=()=>{running=false;controls();$('help').showModal()};
   for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();

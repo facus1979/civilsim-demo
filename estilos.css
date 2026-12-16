@@ -60,3 +60,10 @@ dialog label{display:block;margin:14px 0}dialog select,dialog input{display:bloc
   aside{border:0;border-top:1px solid var(--edge);overflow:visible}.summary,.details{padding:14px 19px}
   footer{flex-wrap:wrap;font-size:11px}
 }
+#flows{margin-top:12px;font-size:12px;color:var(--dim);border-top:1px solid var(--edge);padding-top:10px}
+#flows b,.route{color:var(--mint)}
+.route{display:block;text-align:left;font-size:12px;margin-top:7px;width:100%;padding:7px 9px}
+.dot.dry{background:#ff916a}.dot.wet{background:#8bd5ff}
+.badge{font:12px system-ui;color:var(--amber);float:right;padding:6px 0}
+#info summary{color:var(--mint)}.metric strong{font-size:28px}
+@media(max-width:380px){.layer select{width:137px}.brand{font-size:20px}.badge{float:none;display:block}}

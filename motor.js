@@ -86,7 +86,7 @@ globalThis.CivilSim = (() => {
     cell.polygon=polygon;
     cell.neighbors=nearby.filter(n=>polygon.filter(p=>Math.abs(n.side(p))<1e-7).length>=2).map(n=>n.id);
   }
-  function create(seed,coasts,large=false) {
+  function create(seed,coasts,large=false,stress=false) {
     const cols=large?125:100, rows=large?80:50, rings=ringsOf(coasts);
     const cells=Array.from({length:rows*cols},(_,id)=>{
       const x=(id%cols+.27+.46*random(19,id,0))*360/cols;
@@ -110,51 +110,209 @@ globalThis.CivilSim = (() => {
         sites.push({site,name:'Comunidad '+String(sites.length+1).padStart(3,'0')});
     }
     const groups=sites.map(({site,name})=>{
-      const id=site.id, people=100+Math.floor(4900*random(seed,id,4));
-      const initial=people*(20+Math.floor(70*random(seed,id,5)));
-      return {id,name,people,initial,stock:initial,produced:0,consumed:0,missing:0,
-        yieldBase:95+Math.floor(25*random(seed,id,6)),history:[]};
+      const people=100+Math.floor(4900*random(seed,site.id,4));
+      const initial=people*(20+Math.floor(70*random(seed,site.id,5)));
+      return settlement(seed,site.id,name,people,initial,0);
     });
-    const world={seed,large,day:0,cells,groups};
+    const world={seed,large,stress,day:0,cells,groups,focus:groups[0].id,
+      trips:[],moves:[],travelConsumed:0};
     review(world);
     return world;
   }
 
-  function review(world) {
-    const date=dateAt(world.day), m=date.getUTCMonth();
-    const period=date.getUTCFullYear()*12+m;
-    for(const g of world.groups) {
-      const site=world.cells[g.id];
-      const season=[-14,-10,-6,0,6,10,14,10,6,0,-6,-10][m];
-      const climate=Math.round(season*(90-site.y)/70);
-      const rain=Math.floor(51*random(world.seed,g.id,100000+period))-25;
-      const supply=g.yieldBase+climate+rain;
-      const days=Math.floor(g.stock/g.people);
-      // Priorizar alimento desvía jornadas de otras tareas. Sin comercio entre comunidades.
-      const effort=days<30?100:days>75?65:85;
-      const daily=Math.floor(g.people*supply*effort/8500);
-      g.plan={day:world.day,days,effort,daily,climate,rain};
-      g.history.unshift(g.plan);
-      g.history.length=Math.min(g.history.length,12);
-    }
+  function settlement(seed,id,name,people,initial,founded) {
+    const children=Math.floor(people*.32), adults=Math.ceil(people*.58);
+    return {id,name,people,initialPeople:people,children,adults,elders:people-children-adults,
+      capacity:2500+Math.floor(3500*random(seed,id,7)),founded,
+      births:0,deaths:0,demand:0,monthlyDemand:0,monthlyGap:0,
+      sent:0,received:0,emigrants:0,immigrants:0,
+      initial,stock:initial,produced:0,consumed:0,missing:0,
+      crop:0,harvested:0,waterUsed:0,harvest:null,
+      yieldBase:95+Math.floor(25*random(seed,id,6)),history:[]};
   }
 
+  // Una ración por persona y día. Se registra la necesidad aunque el depósito esté vacío.
+  function consume(g,interval) {
+    const demand=interval*g.people;
+    const used=Math.min(demand,g.stock);
+    g.stock-=used;
+    g.consumed+=used;
+    g.demand+=demand;
+    g.missing+=demand-used;
+    g.monthlyDemand+=demand;
+    g.monthlyGap+=demand-used;
+  }
+
+  // La cosecha solo se acredita al cierre del ciclo. Los cultivos pendientes
+  // no se pueden consumir. El agua de cada jornada sirve para una sola extracción.
+  function irrigate(water,plots) {
+    const used=Math.min(water,plots);
+    return {used,remaining:water-used,food:2*used};
+  }
+  function harvest(g,day) {
+    g.harvest={day,food:g.crop,water:g.waterUsed};
+    g.produced+=g.crop;
+    g.stock+=g.crop;
+    g.harvested+=g.crop;
+    g.crop=0;
+    g.waterUsed=0;
+  }
+
+  // Valores sintéticos. Los sorteos por cohorte evitan redondear siempre a cero
+  // en asentamientos chicos. Cambiar el orden de los grupos no cambia el azar.
+  function demographics(world,g,period) {
+    const gap=g.monthlyGap/Math.max(1,g.monthlyDemand);
+    const pressure=Math.max(0,g.people/g.capacity-1);
+    function count(expected,stream) {
+      return Math.floor(expected+random(world.seed+stream,g.id,period));
+    }
+    const births=count(g.adults*.056*(1-gap)/(12*(1+pressure)),11);
+    const childLoss=Math.min(g.children,count(g.children*(.028+.32*gap)/12,12));
+    const adultLoss=Math.min(g.adults,count(g.adults*(.012+.16*gap)/12,13));
+    const elderLoss=Math.min(g.elders,count(g.elders*(.112+.40*gap)/12,14));
+    const mature=count((g.children-childLoss)/(15*12),15);
+    const age=count((g.adults-adultLoss)/(40*12),16);
+    g.children+=births-mature-childLoss;
+    g.adults+=mature-age-adultLoss;
+    g.elders+=age-elderLoss;
+    const deaths=childLoss+adultLoss+elderLoss;
+    g.people=g.children+g.adults+g.elders;
+    g.births+=births;
+    g.deaths+=deaths;
+    g.lastMonth={births,deaths,gap:g.monthlyGap};
+    g.monthlyDemand=g.monthlyGap=0;
+    if(!g.people)g.abandoned=world.day;
+  }
+
+  const season=[-14,-10,-6,0,6,10,14,10,6,0,-6,-10];
+  function weather(world,site,period) {
+    const region=Math.floor(site.x/12)+30*Math.floor(site.y/12);
+    const test=world.stress && world.day<90 && site.id===world.focus;
+    const drought=test||random(world.seed+31,region,Math.floor(period/3))<.065;
+    const rain=Math.floor(31*random(world.seed,site.id,period+100000))-15;
+    return {rain,drought};
+  }
+  function planWork(world,g,m,period) {
+    const site=world.cells[g.id];
+    const climate=Math.round(season[m]*(90-site.y)/70);
+    const {rain,drought}=weather(world,site,period);
+    const days=Math.floor(g.stock/Math.max(1,g.people));
+    const effort=days<30?100:days>75?65:85;
+    const workers=Math.round(g.adults*effort/100);
+    const potential=Math.min(g.capacity*1.15,workers*(g.yieldBase+climate+rain)/49);
+    const daily=Math.floor(potential*(drought?.46:.72));
+    const plots=Math.floor(potential*.14);
+    const water=Math.round(plots*(drought?.22:1+rain/100));
+    const crop=irrigate(water,plots);
+    g.plan={day:world.day,period,days,effort,workers,daily,climate,rain,drought,
+      water,used:crop.used,growth:crop.food,people:g.people,stock:g.stock};
+    if(g.history[0]?.period===period)g.history.shift();
+    g.history.unshift(g.plan);
+    g.history.length=Math.min(g.history.length,12);
+  }
+
+  // El contingente y sus provisiones tienen un único dueño en cada instante.
+  function dispatch(world,g,to,people,duration,reserve) {
+    const stock=people*(duration+reserve);
+    if(people<=0 || people>=g.people || stock>g.stock || duration<1 ||
+       !world.cells[g.id].neighbors.includes(to) || !world.cells[to].land ||
+       world.trips.some(t=>t.to===to))return false;
+    const children=Math.floor(g.children*people/g.people);
+    const elders=Math.floor(g.elders*people/g.people);
+    const adults=people-children-elders;
+    if(adults>=g.adults)return false;
+    g.children-=children;g.elders-=elders;g.adults-=adults;
+    g.people-=people;g.emigrants+=people;g.sent+=stock;g.stock-=stock;
+    const trip={from:g.id,to,people,children,elders,adults,stock,
+      day:world.day,arrival:world.day+duration};
+    g.lastDeparture={...trip};
+    world.trips.push(trip);
+    return true;
+  }
+  function travel(world,interval) {
+    for(const t of world.trips) {
+      const food=t.people*interval;
+      t.stock-=food;
+      world.travelConsumed+=food;
+    }
+  }
+  function arrive(world) {
+    const date=dateAt(world.day),m=date.getUTCMonth();
+    for(const t of world.trips) {
+      if(t.arrival!==world.day)continue;
+      let host=world.groups.find(g=>g.id===t.to);
+      const founded=!host;
+      if(!host) {
+        host=settlement(world.seed,t.to,'Asentamiento '+(t.to+1),0,0,world.day);
+        world.groups.push(host);
+      }
+      host.immigrants+=t.people;host.people+=t.people;
+      host.children+=t.children;host.adults+=t.adults;host.elders+=t.elders;
+      host.stock+=t.stock;host.received+=t.stock;
+      host.lastArrival={...t,founded};
+      world.moves.unshift(host.lastArrival);
+      if(world.moves.length>12)world.moves.pop();
+      planWork(world,host,m,date.getUTCFullYear()*12+m);
+    }
+    world.trips=world.trips.filter(t=>t.arrival>world.day);
+  }
+  function migrate(world,period) {
+    const sites=new Map(world.groups.map(g=>[g.id,g])), offers=[];
+    for(const g of world.groups) {
+      if(g.people<100 || g.stock<g.people*4 || g.stock>=g.people*24 ||
+         world.day-(g.lastDeparture?.day??-Infinity)<365 ||
+         world.day-g.founded<(g.founded?1826:0))continue;
+      let choice;
+      for(const to of world.cells[g.id].neighbors) {
+        const site=world.cells[to],host=sites.get(to);
+        if(!site.land || site.y<=21 || site.y>=147 || weather(world,site,period).drought)continue;
+        const count=Math.floor(g.people/10);
+        // Un vecino acepta solo si conserva capacidad y 45 días de alimento.
+        if(host) {
+          if(!host.people || host.people+count>host.capacity ||
+             host.stock<45*(host.people+count))continue;
+        } else if(g.people<600 || random(world.seed,to,71)>.18 ||
+                   g.stock<33*count+3*(g.people-count))continue;
+        const score=host?host.stock/(host.people+count):random(world.seed,to,72);
+        if(!choice || score>choice.score)choice={g,to,count,score,reserve:host?0:30};
+      }
+      if(choice)offers.push(choice);
+    }
+    // Todas las propuestas leen la misma foto. Un destino admite un grupo por ronda.
+    offers.sort((a,b)=>b.score-a.score || a.g.id-b.g.id);
+    for(const o of offers)dispatch(world,o.g,o.to,o.count,3,o.reserve);
+  }
+  function review(world) {
+    const date=dateAt(world.day), m=date.getUTCMonth(), period=date.getUTCFullYear()*12+m;
+    for(const g of world.groups) {
+      if(world.day && g.people) {
+        if(m%3===0)harvest(g,world.day);
+        demographics(world,g,period);
+      }
+    }
+    if(world.day)migrate(world,period);
+    for(const g of world.groups)planWork(world,g,m,period);
+  }
   function advance(world,target) {
     if (!Number.isSafeInteger(target) || target<world.day || !Number.isFinite(+dateAt(target)))
       throw new RangeError('Fecha de destino inválida');
     while(world.day<target) {
       const d=dateAt(world.day);
       const boundary=next(world.day-d.getUTCDate()+1,'month');
-      const interval=(Number.isFinite(boundary)?Math.min(boundary,target):target)-world.day;
+      let end=Number.isFinite(boundary)?Math.min(boundary,target):target;
+      for(const t of world.trips)end=Math.min(end,t.arrival);
+      const interval=end-world.day;
       for(const g of world.groups) {
-        const production=interval*g.plan.daily, demand=interval*g.people;
-        const used=Math.min(demand,g.stock+production);
-        g.stock+=production-used;
+        const production=interval*g.plan.daily;
+        g.stock+=production;
         g.produced+=production;
-        g.consumed+=used;
-        g.missing+=demand-used;
+        g.crop+=interval*g.plan.growth;
+        g.waterUsed+=interval*g.plan.used;
+        consume(g,interval);
       }
+      travel(world,interval);
       world.day+=interval;
+      if(world.trips.length)arrive(world);
       if(world.day===boundary) review(world);
     }
     return world;
@@ -167,5 +325,5 @@ globalThis.CivilSim = (() => {
     world.anchor=anchor;
     return world;
   }
-  return {create,advance,step,dateAt,next,label,distance,resources};
+  return {create,advance,step,dateAt,next,label,distance,resources,irrigate,harvest,consume,dispatch,travel,arrive};
 })();

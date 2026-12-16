@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#081820">
   <title>CivilSim · Observador mundial</title>
-  <link rel="stylesheet" href="estilos.css">
+  <link rel="stylesheet" href="estilos.css?v=0b1">
   <script defer src="costas.js"></script>
-  <script defer src="motor.js"></script>
-  <script defer src="vista.js"></script>
+  <script defer src="motor.js?v=0b1"></script>
+  <script defer src="vista.js?v=0b1"></script>
 </head>
 <body>
 <header>
@@ -19,7 +19,7 @@
 <main>
   <section class="atlas" aria-label="Mapa y calendario">
     <div class="tools">
-      <label class="layer">Capa <select id="layer"><option>Comunidades</option><option>Reservas</option><option>Recursos</option><option>Territorios</option></select></label>
+      <label class="layer">Capa <select id="layer"><option>Comunidades</option><option>Reservas</option><option>Recursos</option><option>Territorios</option><option>Sequías</option></select></label>
       <div class="zoom">
         <button id="minus" aria-label="Alejar">−</button>
         <button id="home" aria-label="Ver mundo completo" title="Ver mundo completo">◎</button>
@@ -42,6 +42,7 @@
     <section class="summary">
       <small>Panorama global</small>
       <div id="stats"></div>
+      <div id="flows"></div>
     </section>
     <section class="details">
       <label for="place">Explorar comunidades</label>
@@ -51,22 +52,24 @@
     </section>
   </aside>
 </main>
-<footer><span id="seedLabel">CivilSim · 0A</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
+<footer><span id="seedLabel">CivilSim · 0B</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
 <dialog id="setup">
   <form id="restart">
     <small>Observador · 3000 a. C.</small><h2>Nueva simulación</h2>
     <label>Semilla <input id="seed" type="number" min="0" max="4294967295" required></label>
     <label>Escala <select id="size"><option value="base">5.000 territorios · 100 comunidades</option><option value="large">10.000 territorios · 200 comunidades</option></select></label>
-    <p>La misma semilla y escala reproducen el inicio. Al comenzar se reemplaza el último avance local.</p>
+    <label>Clima inicial <select id="climate"><option value="base">Variación natural</option><option value="dry">Sequía en Baja Mesopotamia · 3 meses</option></select></label>
+    <p>La misma semilla, escala y clima reproducen el inicio. Al comenzar se reemplaza el último avance local.</p>
     <div class="actions"><button type="button" data-close>Cancelar</button><button class="accent">Comenzar</button></div>
   </form>
 </dialog>
 <dialog id="help">
-  <small>Prototipo 0A</small><h2>Un mundo en movimiento</h2>
+  <small>Prototipo 0B</small><h2>Un mundo en movimiento</h2>
   <p>Elegí una comunidad y avanzá un mes. Todas revisan cuántas jornadas dedicar al alimento, incluso lejos de la cámara. Los puntos ámbar indican menos de 30 días de reserva.</p>
   <p>Arrastrá el mapa y usá la rueda o los botones para acercarte. También podés elegir una comunidad o ingresar el número de territorio. Seleccioná un vecino para recorrer la región.</p>
+  <p>Para comparar, usá la semilla 1979 en escala base. Avanzá tres meses y revisá la cosecha de Baja Mesopotamia. Repetí con sequía desde Nueva simulación.</p>
   <p>La fecha usa un calendario gregoriano extendido. Las costas modernas de Natural Earth sirven de referencia. Los grupos, cantidades, condiciones ambientales y recursos son simulados. Los nombres regionales orientan la lectura.</p>
-  <p>Esta prueba mantiene fija la población. Todavía no incluye comercio, migración ni gobiernos. El navegador intenta guardar el último avance en este dispositivo. Con la página cerrada el tiempo se detiene.</p>
+  <p>Los nacimientos y las muertes se calculan por mes. Las cosechas se suman cada trimestre. Cuando escasea el alimento, algunos grupos migran con provisiones. El total mundial incluye a los viajeros. Todavía no hay comercio ni gobiernos. El navegador intenta guardar el último avance en este dispositivo. Con la página cerrada el tiempo se detiene.</p>
   <button class="accent" data-close>Volver al mapa</button>
 </dialog>
 <noscript>Activá JavaScript para iniciar la simulación local.</noscript>
