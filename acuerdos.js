@@ -103,7 +103,10 @@ globalThis.Acuerdos=(()=>{
     if(p?.due!==w.day)return;
     const h=Gobierno.find(w,p.id);
     if(!p.sent)answer(w,g,h,f,p);
-    else settle(w,g,h,f,p);
+    else {
+      settle(w,g,h,f,p);
+      if(p.type==='quote')autonomous(w,g);
+    }
   }
   // Cada tesorería custodia 50. Un recibo acredita una decisión, no la anticipa.
   const offices=['Ribera norte','Ribera sur'];
@@ -220,9 +223,18 @@ globalThis.Acuerdos=(()=>{
       return q?.stock&&q.until>=w.day+a.path.length&&(q.direct||q.available)&&cost(q,q.direct)<=f.cash;
     });
     if(offer)deal(w,g,f.accounts[offer.id].quote.direct?'direct':'buy',offer.id);
-    else if(Gobierno.available(g)>0&&f.cash>=12&&routes.length&&w.day<365){
-      const route=routes.find(r=>!f.accounts[r.id]);
-      if(route)deal(w,g,'quote',route.id);
+    else if(Gobierno.available(g)>0&&f.cash>=12&&routes.length){
+      // Presupuesto móvil de tres correos por 90 días. Se priorizan noticias ya recibidas.
+      const recent=(f.mail||[]).filter(x=>x.day>w.day-90);
+      if(recent.length>=3)return;
+      const score=r=>g.econ.news[r.id]?.days??35;
+      const route=routes.filter(r=>!recent.some(x=>x.id===r.id)&&
+        (f.accounts[r.id]?.reserve!==0||g.politics.pact===r.id||r.capacity===2));
+      const next=route.sort((a,b)=>score(b)-score(a)||a.id-b.id)[0];
+      if(next){
+        deal(w,g,'quote',next.id);
+        f.mail=[...recent,{id:next.id,day:w.day}];
+      }
     }
   }
   function boundary(g,end,now){
