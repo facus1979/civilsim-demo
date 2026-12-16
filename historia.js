@@ -93,7 +93,7 @@ globalThis.Historia=(()=>{
     const duration=mode?24:18;
     r.mission={mode,day:w.day,due:w.day+duration,return:w.day+duration*2,author:g.politics.leader};
     r.attempts++;
-    return modes[mode]+' · se equipó una expedición. Informe el '+CivilSim.label(r.mission.return)+'.';
+    return modes[mode]+' · se equipó una expedición. Informe el '+CivilSim.label(r.mission.return);
   }
   function mission(w,g,sites){
     const m=g.region.mission;

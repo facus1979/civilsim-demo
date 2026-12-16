@@ -133,9 +133,11 @@ globalThis.PanelGobierno=(()=>{
       const [title,,desc]=Historia.scenarios[w.era.scenario];
       $('sceneName').textContent=title+' · MVP 3';
       const r=g?.region;
+      const routes=playing?g.econ.routes.filter(x=>x.capacity).length:0;
       $('sceneInfo').textContent=!playing?desc:r.mission?'Delegación en viaje hasta el '+date(r.mission.return):
         Historia.closed(g)?'Oficina cerrada · '+r.office.done*20+' % de avance':
-        r.visits.length?g.econ.routes.filter(x=>x.capacity).length+' rutas descubiertas. Revisá los permisos en Explorar.':desc;
+        routes?(routes===1?'1 ruta descubierta':routes+' rutas descubiertas')+'. Revisá los permisos en Explorar.':
+        r.visits[0]?.result||desc;
       $('expansion').querySelector('div').hidden=!playing||!!game.pending;
       for(const b of $('expansion').querySelectorAll('button'))b.disabled=busy;
     }
