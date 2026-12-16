@@ -152,7 +152,14 @@ globalThis.Intercambio=(()=>{
     for(const c of m.cargo)if(c.due===w.day){
       const g=byId.get(c.to),net=c.quantity-c.loss;
       g.stock+=net;g.econ.bought+=net;m.lost+=c.loss;m.delivered+=net;
-      record(w,g,'Entrega','Recibió '+net+' raciones de '+byId.get(c.from).name+'. Merma de '+c.loss+'.',c.from);
+      const text='Recibió '+net+' raciones de '+byId.get(c.from).name+'. Merma de '+c.loss+'.';
+      record(w,g,'Entrega',text,c.from);
+      if(c.paidIn&&g.region?.fx){
+        const log=g.region.fx.history;
+        log.unshift({day:w.day,peer:c.from,author:c.orderedBy??'Gremio',text});
+        log.length=Math.min(log.length,8);
+        if(g.civic)g.civic.last=text;
+      }
     }
     m.cargo=m.cargo.filter(c=>c.due>w.day);
     const orders=m.orders.filter(o=>o.due===w.day);

@@ -90,9 +90,9 @@ globalThis.Acuerdos=(()=>{
       a.quote=null;
       const path=h.econ.routes.find(r=>r.id===g.id).path;
       w.market.cargo.push({from:h.id,to:g.id,quantity:p.shipped,loss:100,price:0,path,day:p.sent,
-        due:p.sent+2*p.delay,authority:p.authority,paidIn:p.type==='direct'?unit(g):unit(h)});
+        due:p.sent+2*p.delay,authority:p.authority,orderedBy:p.author,paidIn:p.type==='direct'?unit(g):unit(h)});
       w.market.exchanges++;
-      text='Despacho confirmado por '+f.held+' '+unit(g)+'. Se esperan 900 raciones netas.';
+      text='Despacho confirmado por '+f.held+' '+unit(g)+'. Carga neta prevista · 900 raciones.';
     }
     f.held=0;f.pending=null;
     f.history.unshift({day:w.day,peer:h.id,author:p.author,text});f.history.length=Math.min(f.history.length,8);
