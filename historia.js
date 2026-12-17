@@ -7,6 +7,7 @@ globalThis.Historia=(()=>{
     monsoon:['Monzón débil',2,'Cuenca del Indo · Menos lluvias durante seis meses. Compará cosechas y reservas.'],
     exchange:['Dos monedas',0,'Baja Mesopotamia · En Mercado, pedí una cotización e importá alimentos con el capital del gremio.'],
     bridge:['El puente y la sentencia',0,'Baja Mesopotamia · En Región, decidí cómo financiar la reparación frente a una suspensión judicial.'],
+    assembly:['Diez días de poder',1,'Valle del Nilo · En Consejo, delegá la reserva durante la escasez o negociá una reforma duradera.'],
     port:['El puerto cerrado',0,'Baja Mesopotamia · Una crecida inutilizó la oficina comercial. Elegí cómo recuperar el paso.']
   };
   const authorities=['Consejo','Regencia','Delegación técnica'];
@@ -34,6 +35,7 @@ globalThis.Historia=(()=>{
     g.region={...land,water:land.retention,erosion:0,prior:null,visits:[],mission:null,attempts:0,
       maritime:g.society.skills.includes(8),authority:0,office:null,traditions:[],archives:[],school:null,
       founder:g.politics.leader};
+    if(w.era.institutions)Instituciones.init(g);
   }
   function begin(w,scenario){
     valid(!w.era&&typeof scenario==='string'&&Object.hasOwn(scenarios,scenario),'Escenario inválido.');
@@ -41,6 +43,7 @@ globalThis.Historia=(()=>{
     const target=w.groups[scenarios[scenario][1]];
     w.era={scenario,start:w.day,target:target.id,contacts:0};
     for(const g of w.groups)init(w,g);
+    if(scenario==='assembly')Instituciones.order(w,target,'institutions');
     if(scenario==='islands')target.region.maritime=true;
     if(scenario==='exchange')Acuerdos.charter(target);
     if(scenario==='bridge')Acuerdos.bridge(target);
@@ -215,6 +218,8 @@ globalThis.Historia=(()=>{
   }
   function order(w,g,type,value){
     const r=g.region;
+    if(['institutions','emergency','insistReserve','reviewReserve','reformReserve'].includes(type))
+      return Instituciones.order(w,g,type,value);
     if(['charter','quote','buy','export','direct'].includes(type))return Acuerdos.deal(w,g,type,value);
     if(['insist','vote','rush','stay','inspect','ratifyBridge','returnFunds'].includes(type))return Acuerdos.instruction(w,g,type);
     if(type==='explore')return launch(w,g,value);
@@ -269,6 +274,7 @@ globalThis.Historia=(()=>{
   }
   function monthly(w,g){
     const r=g.region;r.duty=0;if(!g.people)return;
+    if(r.council)Instituciones.monthly(w,g);
     if(r.mission)r.duty=Math.min(8,Math.max(0,g.adults-(g.civic?Gobierno.effects(g).busy:0)));
     if(r.bridge)Acuerdos.work(w,g);
     if(r.bridge||r.fx)Acuerdos.autonomous(w,g);
@@ -291,6 +297,7 @@ globalThis.Historia=(()=>{
   }
   function boundary(w,end){
     for(const g of w.groups){
+      if(g.region.council)end=Instituciones.boundary(g,end,w.day);
       if(g.region.bridge||g.region.fx)end=Acuerdos.boundary(g,end,w.day);
       for(const d of [g.region.mission?.due,g.region.talk?.due])if(d>w.day)end=Math.min(end,d);
     }

@@ -347,6 +347,7 @@ globalThis.CivilSim = (() => {
       travel(world,interval);
       world.day+=interval;
       if(world.trips.length)arrive(world);
+      if(world.era?.institutions)for(const g of world.groups)Instituciones.open(world,g);
       Intercambio.due(world,random);
       if(world.day===boundary) review(world);
       if(world.era)Historia.tick(world);

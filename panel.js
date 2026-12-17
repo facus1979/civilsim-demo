@@ -22,6 +22,7 @@ globalThis.PanelGobierno=(()=>{
   }
   function cabinet(w,g){
     const c=g.civic,p=g.politics;
+    if(g.region?.council)return institutions(w,g);
     const forecast=gov.days(g)<30?'La reserva es baja. Protegerla limita las exportaciones.':'Una reserva más baja habilita mayores ventas si llegan pedidos.';
     return '<h3>Política de reservas</h3>'+row('Protección vigente',p.reserve+' días')+
       row('Familias · Comercio · Reserva',p.seats.join(' / '))+
@@ -29,7 +30,38 @@ globalThis.PanelGobierno=(()=>{
       [35,55,75].map((v,i)=>action('reserve',['Abrir el comercio','Equilibrar','Proteger el consumo'][i]+' · '+v+' días · '+Math.min(5,gov.seats(g,v===35?'open':'protect'))+'/5',v,c.law===v)).join('')+
       '<h3>Gabinete</h3><p>Delegar sustituye la regla de reserva hasta el relevo o una crisis sin fondos. El asesor de Enlaces puede sumar un voto para abrir el comercio.</p>'+
       gov.offices.map((x,i)=>action('cabinet',(i===c.cabinet?'En funciones · ':'Designar · ')+x+' · '+[70,45,60][i]+' días',i,i===c.cabinet)).join('')+
-      action('delegate',c.delegate?'Recuperar la decisión':'Delegar reservas · 1 bien','',!c.delegate&&!c.treasury);
+      action('delegate',c.delegate?'Recuperar la decisión':'Delegar reservas · 1 bien','',!c.delegate&&!c.treasury)+
+      (w.era?'<h3>Procedimiento de reservas</h3><p>Activarlo en todo el mundo mantiene los umbrales actuales y finaliza las delegaciones de gabinete. Guardá una copia antes de cambiar las reglas.</p>'+
+        action('region.institutions','Activar competencias de reserva'):'');
+  }
+  function institutions(w,g){
+    const I=Instituciones,a=g.region.council,p=g.politics,d=a.dispute,t=a.grant,q=a.proposal;
+    const royal=I.royal(g),free=gov.available(g),n=I.votes(g,a.technical?'return':'technical');
+    let s='<h3>Reservas · '+g.name+'</h3>'+row('Alimento disponible',gov.days(g)+' días')+
+      row('Norma de fondo',a.law+' días')+row('Protección aplicada',p.reserve+' días')+
+      row('Autoridad legal',I.authority(g))+row('Control efectivo',I.effective(g))+
+      row('Bienes libres / usados en trámites',free+' / '+a.spent);
+    if(!royal)s+=row('Familias · Comercio · Reserva',p.seats.join(' / '));
+    if(t)s+=note('La delegación vence el '+date(t.until)+'. '+(t.insist?'Hay una orden de continuidad sin aval.':'El custodio devolverá el control.'))+
+      (!t.insist?'<p>Si sigue la escasez, el custodio puede mantener una orden que proteja al menos la reserva de fondo.</p>'+
+        action('region.insistReserve','Insistir después del vencimiento · −5 de apoyo'):'');
+    if(d)s+=note(d.recognized?'El dictamen reconoce la competencia. Aprobá una orden para recuperar el control.':
+      d.review?'Dictamen previsto el '+date(d.review)+'.':'El custodio sigue la orden vencida. Las votaciones pueden cambiar la norma sin lograr que se cumpla.')+
+      (!d.review&&!d.recognized?action('region.reviewReserve','Impugnar · 1 bien · 7 días','',!free):'');
+    if(!a.technical){
+      s+='<p>'+(royal?'Cada cambio por orden de la jefatura cuesta un punto de apoyo.':t?'La presidencia decide durante la delegación.':'Una norma ordinaria requiere tres votos.')+' La reserva limita los nuevos despachos al exterior.</p>'+
+        [35,55,75].map(v=>action('reserve','Proteger '+v+' días'+(royal||t?'':' · '+I.votes(g,v)+'/5'),v,
+          !d?.recognized&&v===(t?.value??a.law))).join('');
+    }else s+=note('Cálculo mensual auditable · 75 días con faltantes o menos de 35 disponibles, 35 con al menos 80 y 55 en el resto de los casos.');
+    if(!royal&&!t&&!d){
+      if(!a.technical&&!q)s+='<p>Con menos de 35 días de alimento y tres votos podés delegar por diez días. La presidencia empieza protegiendo 75 días.</p>'+
+        action('region.emergency','Delegar por emergencia · 1 bien · '+I.votes(g,'emergency')+'/5','',!free||I.votes(g,'emergency')<3);
+      s+='<h3>Reforma de competencias</h3><p>Cuatro votos en dos sesiones. Cada sesión consume un bien, aun si fracasa. La transferencia técnica requiere dos prácticas locales. La norma ratificada sobrevive al relevo.</p>'+
+        (q?note('Ratificá desde el '+date(q.ready)+'. El expediente caduca el '+date(q.expires)+'.'):'')+
+        action('region.reformReserve',(q?'Ratificar':'Proponer')+(a.technical?' la devolución al órgano electivo':' el cálculo técnico')+' · '+n+'/5','',!free||q?.ready>w.day);
+    }
+    s+='<h3>Gabinete</h3>'+gov.offices.map((x,i)=>action('cabinet',(i===g.civic.cabinet?'En funciones · ':'Designar · ')+x,i,i===g.civic.cabinet)).join('');
+    return s+(a.log.length?'<h3>Últimas actas</h3>'+a.log.map(x=>'<p>'+date(x.day)+' · '+x.author+' · '+x.text+'</p>').join(''):'');
   }
   function finance(w,g){
     const c=g.civic,m=c.money;

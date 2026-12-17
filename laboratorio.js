@@ -16,6 +16,7 @@ globalThis.Laboratorio=(()=>{
           const b=w.groups.find(x=>x.id===a.id)?.econ.routes.find(t=>t.id===g.id);
           if(!b||b.capacity+a.capacity!==4||a.path[0]!==g.id||a.path.at(-1)!==a.id)errors.push('Ruta · '+g.name);
         }
+        if(w.era.institutions&&!Instituciones.audit(w,g))errors.push('Competencia de reserva · '+g.name);
         if(r?.bridge||r?.fx){
           if(!Acuerdos.audit(g))errors.push('Fondo o cambio · '+g.name);
           const p=r.fx?.pending;

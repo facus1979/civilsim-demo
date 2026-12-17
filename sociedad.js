@@ -57,7 +57,8 @@ globalThis.Sociedades=(()=>{
     const years=royal?12+Math.floor(rand(10)*45):p.regime==='Asamblea'?3:5;
     p.leader=['Ala','Uru','Mar','Ina','Tal','En','Aru','Nara'][Math.floor(rand(11)*8)]+' '+(p.terms+1);
     p.block=blocks[lead];p.terms++;p.since=w.day;p.lastTrade=trade;
-    p.reserve=[50,45,70][lead]+(p.seats[2]>=2?5:0);
+    if(g.region?.council)Instituciones.succession(w,g);
+    else p.reserve=[50,45,70][lead]+(p.seats[2]>=2?5:0);
     p.until=w.day-CivilSim.dateAt(w.day).getUTCDate()+1;
     for(let i=0;i<years;i++)p.until=CivilSim.next(p.until,'year');
     p.stress=0;

@@ -1,5 +1,5 @@
 'use strict';
-importScripts('costas.js','comercio.js?v=3e','sociedad.js?v=3e','motor.js?v=3e','gobierno.js?v=3e','actores.js?v=3e','credito.js?v=3e','expediente.js?v=3e','laboratorio.js?v=3e','acuerdos.js?v=3e','historia.js?v=3e','plaza.js?v=3e');
+importScripts('costas.js','comercio.js?v=3f','sociedad.js?v=3f','motor.js?v=3f','gobierno.js?v=3f','actores.js?v=3f','credito.js?v=3f','expediente.js?v=3f','laboratorio.js?v=3f','acuerdos.js?v=3f','instituciones.js?v=3f','historia.js?v=3f','plaza.js?v=3f');
 let world;
 onmessage=({data})=>{
   try {

@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=3e';
+  const lab=Laboratorio,workerURL='trabajador.js?v=3f';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   const fmt=n=>n.toLocaleString('es-AR');
   const stockDays=g=>g.people?Math.floor(g.stock/g.people):0;
@@ -308,7 +308,7 @@
       html='<h3>'+p.regime+'</h3>'+row('Dirigente',p.leader)+row('Prioridad',p.block)+
         row('Desde',sim.label(p.since))+row('Relevo previsto',sim.label(p.until))+
         row('Reserva protegida',p.reserve+' días')+row('Pactos / disputas',p.pacts+' / '+p.conflicts)+
-        '<p>Representación sobre 5 · familias '+p.seats[0]+', intercambio '+p.seats[1]+', reserva '+p.seats[2]+'.</p>';
+        (g.region?.council&&Instituciones.royal(g)?'':'<p>Representación sobre 5 · familias '+p.seats[0]+', intercambio '+p.seats[1]+', reserva '+p.seats[2]+'.</p>');
       if(g.social&&world.game?.omni){
         const a=g.social.person;
         html+=row('Carácter',a.trait)+row('Casa',a.house)+row('Convicción de rendir cuentas',a.conviction+'/100');
@@ -354,6 +354,11 @@
     } else html+='<p>Territorio sin asentamiento.</p>';
     if(g?.region&&!foreign(g.id)){
       html+=Regiones.land(world,g);
+      if(g.region.council){
+        html+=row('Competencia de reserva',Instituciones.authority(g))+row('Control efectivo',Instituciones.effective(g))+
+          row('Norma de fondo / aplicación',g.region.council.law+' / '+g.politics.reserve+' días');
+        for(const x of g.region.council.log.slice(0,3))html+=row(sim.label(x.day),x.text);
+      }
       if(g.region.bridge){
         const b=g.region.bridge;
         html+=row('Puente',b.opened?'Habilitado':'Cerrado');

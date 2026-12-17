@@ -161,7 +161,8 @@ globalThis.Gobierno=(()=>{
       c.caretaker=false;
       note(w,g,'Se recuperó el apoyo y se restableció la autoridad.','Continuidad');
     }
-    if(c.law!==null)g.politics.reserve=c.law;
+    if(g.region?.council)c.law=g.region.council.law;
+    else if(c.law!==null)g.politics.reserve=c.law;
     else if(c.delegate)g.politics.reserve=recommend(g);
     if(c.tax&&CivilSim.dateAt(w.day).getUTCMonth()%3===0){levy(g,c.tax);c.levied=nextMonth(w.day)}
     if(c.delegate&&days(g)<15&&c.treasury<1&&home(w)===g&&!w.game.pending)
@@ -267,6 +268,8 @@ globalThis.Gobierno=(()=>{
       text='Se recaudaron '+amount+' bienes. El tributo se repite al abrir cada trimestre.';
     }else if(type==='stopTax'){
       c.tax=0;text='Se suspendió el tributo en especie.';
+    }else if(type==='reserve'&&g.region?.council){
+      text=Instituciones.ordinary(w,g,value);
     }else if(type==='reserve'){
       valid([35,55,75]);const n=vote(value===35?'open':'protect');
       const approved=p.regime==='Jefatura hereditaria'||n>=3;
@@ -276,6 +279,7 @@ globalThis.Gobierno=(()=>{
     }else if(type==='cabinet'){
       valid([0,1,2]);c.cabinet=value;text='Asumió la asesoría de '+offices[value]+'.';
     }else if(type==='delegate'){
+      requireThat(!g.region?.council,'Las competencias de reserva requieren trámite institucional.');
       if(!c.delegate)pay(1);
       c.delegate=!c.delegate;
       if(c.delegate){c.law=null;p.reserve=recommend(g)}
