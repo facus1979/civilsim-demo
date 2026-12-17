@@ -178,7 +178,34 @@ globalThis.Laboratorio=(()=>{
       req.onerror=()=>reject(req.error);
     });
   }
-  function write(db,id,revision,raw){
+  // La identidad y la instantánea de origen quedan fuera de la simulación y del archivo portable.
+  async function fork(db,parent,name,origin){
+    name=name.trim();
+    if(!name||name.length>40)throw Error('Elegí un nombre de hasta 40 caracteres.');
+    const point=await unpack(origin);
+    const id='rama-'+crypto.randomUUID();
+    const branch={parent,name,origin,day:point.world.day};
+    const revision=await write(db,id,0,origin,branch);
+    return {id,branch,revision,point};
+  }
+  function compareBranches(a,b){
+    if(!a.branch||!b.branch||a.branch.origin!==b.branch.origin)return null;
+    const x=a.world,y=b.world;
+    if(x.day!==y.day)return {reason:'Para comparar, avanzá hasta la misma fecha.'};
+    if(!x.game&&!y.game){
+      const totals=w=>{const {people,goods}=metrics(w);return {people,goods}};
+      return {scope:'Mundo',current:totals(x),other:totals(y)};
+    }
+    if(!x.game||!y.game||x.game.ended||y.game.ended||x.game.active!==y.game.active)
+      return {reason:'Sin una sociedad activa en común.'};
+    const local=w=>{
+      const g=w.groups.find(g=>g.id===w.game.active);
+      return g?.people?{people:g.people,goods:g.econ.goods}:null;
+    };
+    const current=local(x),other=local(y);
+    return current&&other?{scope:'Sociedad propia',current,other}:{reason:'Sociedad sin población.'};
+  }
+  function write(db,id,revision,raw,branch){
     return new Promise((resolve,reject)=>{
       const tx=db.transaction('partidas','readwrite'),store=tx.objectStore('partidas');
       const req=store.get(id);
@@ -186,7 +213,9 @@ globalThis.Laboratorio=(()=>{
       req.onsuccess=()=>{
         const old=req.result;
         if((old?.revision??0)!==revision){stale=true;tx.abort();return}
-        store.put({revision:revision+1,raw,previous:old?.raw},id);
+        const record={revision:revision+1,raw,previous:old?.raw};
+        if(old?.branch||branch)record.branch=old?.branch??branch;
+        store.put(record,id);
       };
       tx.oncomplete=()=>resolve(revision+1);
       tx.onabort=()=>reject(Error(stale?'Hay otra revisión abierta. Recargá para continuar.':'No se pudo guardar. Exportá tu avance.'));
@@ -197,5 +226,5 @@ globalThis.Laboratorio=(()=>{
       throw Error('Las órdenes no reproducen el estado exportado');
     return copy;
   }
-  return {audit,metrics,run,state,checkpoint,pack,unpack,restore,database,read,write,portable,verifyCopy};
+  return {fork,compareBranches,audit,metrics,run,state,checkpoint,pack,unpack,restore,database,read,write,portable,verifyCopy};
 })();

@@ -2,8 +2,9 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=3i';
+  const lab=Laboratorio,workerURL='trabajador.js?v=4a';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
+  let slot='auto',branch,changing=false;
   const fmt=n=>n.toLocaleString('es-AR');
   const stockDays=g=>g.people?Math.floor(g.stock/g.people):0;
   const label=id=>'Territorio '+(id+1);
@@ -386,7 +387,7 @@
       '<div class="muted">Vecinos</div><div class="neighbors">'+cell.neighbors.map(n=>'<button data-id="'+n+'">'+(n+1)+'</button>').join('')+'</div>';
     info.innerHTML=html;
     if(focused) info.querySelector(focused.dataset.id?'button[data-id="'+focused.dataset.id+'"]':'summary')?.focus({preventScroll:true});
-    $('seedLabel').textContent=(world.era?'MVP 3':world.game?'Partida anterior':'Observador')+' · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
+    $('seedLabel').textContent=(branch?'Rama · '+branch.name+' · ':'')+(world.era?'MVP 3':world.game?'Partida anterior':'Observador')+' · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
     draw();
   }
   function layerView(){
@@ -412,7 +413,7 @@
     $('save').textContent='Guardando…';
     saving=saving.then(async()=>{
       if(blocked)return;
-      revision=await lab.write(db,'auto',revision,await pending);
+      revision=await lab.write(db,slot,revision,await pending);
       $('save').textContent='Avance guardado';
     }).catch(err=>halt(err.message));
   }
@@ -496,10 +497,10 @@
     $('status').textContent=running?'En marcha':busy?'Calculando…':'En pausa';
     for(const b of document.querySelectorAll('[data-step]'))b.disabled=pending||blocked||busy||running;
     for(const b of document.querySelectorAll('nav button'))b.disabled=busy||!world;
-    $('new').disabled=busy||blocked||!world;
+    $('new').disabled=!!branch||busy||blocked||!world;
     $('accelerate').disabled=blocked||pending;
     $('lab').hidden=!!limited();
-    $('govern').disabled=$('officeButton').disabled=busy||blocked||!world;
+    $('govern').disabled=$('officeButton').disabled=!!branch&&(!world?.game||world.game.ended)||busy||blocked||!world;
   }
   $('play').onclick=()=>{running=!running;controls()};
   setInterval(()=>{if(running&&!busy)step($('speed').value)},1000);
@@ -538,6 +539,7 @@
     preview();
   }
   function setup(mode){
+    if(branch)return;
     pause();$('seed').value=world.seed;$('size').value=world.large?'large':'base';
     $('climate').value=world.stress?'dry':'base';$('mode').value=mode;
     $('scenario').value=world.era?.scenario??'world';
@@ -660,42 +662,97 @@
   };
   const describe=point=>(point.world.game?.mode==='campaign'?'Campaña · ':point.world.game?'Sandbox · ':'Observador · ')+sim.label(point.world.day)+' · Semilla '+point.world.seed+
     (point.world.large?' · Ampliada':' · Base')+(point.world.stress?' · Sequía':'');
+  function enterSlot(id,item,point){
+    slot=id;branch=item.branch;revision=item.revision;
+    $('saves').textContent=branch?'Partidas · Rama':'Partidas';
+    $('branchName').value='';
+    $('library').close();
+    start({point,selected:point.selected},false,branch?'Rama · '+branch.name:'Partida principal');
+  }
+  async function createBranch(sibling,source){
+    if(blocked||!db||busy||changing)return;
+    changing=true;
+    $('library').inert=true;
+    try{
+      await saving;
+      if(blocked)return;
+      const parent=source?.id??(sibling?branch.parent:slot);
+      const origin=source?.raw??(sibling?branch.origin:await packed());
+      const copy=await lab.fork(db,parent,$('branchName').value,origin);
+      enterSlot(copy.id,copy,copy.point);
+    }catch(err){$('notice').textContent=err.message}
+    finally{changing=false;$('library').inert=false}
+  }
+  $('fork').onclick=()=>createBranch(false);
+  $('sibling').onclick=()=>createBranch(true);
+  $('library').oncancel=e=>{if(changing)e.preventDefault()};
+  function branchRow(id,item,point,b){
+    const other=item.branch;
+    b.textContent=other?other.name+' · desde '+sim.label(other.day)+' → '+sim.label(point.world.day):
+      'Volver a la principal · '+describe(point);
+    b.onclick=()=>enterSlot(id,item,point);
+    $('branchList').append(b);
+    if(!branch||!other)return;
+    const result=lab.compareBranches({branch,world},{branch:other,world:point.world});
+    if(!result)return;
+    const p=document.createElement('p');
+    const pair=k=>fmt(result.current[k])+' / '+fmt(result.other[k]);
+    p.textContent=result.reason||result.scope+' · actual / '+other.name+' · habitantes '+pair('people')+' · bienes '+pair('goods');
+    $('branchList').append(p);
+  }
   async function slots(){
     $('slots').replaceChildren();
+    $('branchList').replaceChildren();
     if(!db)return;
     const keys=await new Promise((resolve,reject)=>{
       const req=db.transaction('partidas').objectStore('partidas').getAllKeys();
       req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
     });
     for(const id of keys.reverse()){
+      if(branch&&(id===slot||id.startsWith('copia-')))continue;
       const item=await lab.read(db,id);
-      const raw=id==='auto'?item.previous:item.raw;
+      const raw=id==='auto'&&!branch?item.previous:item.raw;
       if(!raw)continue;
       const b=document.createElement('button');b.className='route';b.disabled=blocked;
       try{
         const point=await lab.unpack(raw);
+        if(item.branch||id==='auto'&&branch){
+          branchRow(id,item,point,b);continue;
+        }
         b.textContent=(id==='auto'?'Anterior · ':'Cargar · ')+describe(point);
         b.onclick=()=>{$('library').close();start({point,selected:point.selected})};
+        const fork=document.createElement('button');
+        fork.textContent='Crear rama desde '+(id==='auto'?'el punto anterior':'esta copia');
+        fork.onclick=()=>createBranch(false,{id,raw});fork.disabled=blocked;
+        $('slots').append(b,fork);continue;
       }catch{b.disabled=true;b.textContent='Copia dañada · se conservó el original'}
       $('slots').append(b);
     }
   }
   $('saves').onclick=async()=>{
-    pause();$('current').textContent=sim.label(world.day)+' · Semilla '+world.seed;
-    $('notice').textContent=blocked?'Solo lectura. Podés exportar la vista actual.':db?
-      'Cargar o importar reemplaza el autoguardado. Las copias manuales se conservan.':'Almacenamiento local no disponible. Exportá antes de cerrar.';
-    $('manual').disabled=!db||blocked;$('import').disabled=blocked;
+    pause();
+    $('current').textContent=(branch?'Rama · '+branch.name+' · origen '+sim.label(branch.day):'Principal')+' · '+sim.label(world.day)+' · Semilla '+world.seed;
+    $('notice').textContent=blocked?'Solo lectura. Recargá antes de continuar.':branch?
+      'Para iniciar o importar una partida, volvé a la principal. Las ramas no se fusionan.':db?
+      'Cargar o importar reemplaza el autoguardado principal. Las copias y las ramas se conservan.':'Almacenamiento local no disponible. Exportá antes de cerrar.';
+    $('branches').hidden=!db;
+    $('sibling').hidden=!branch;
+    $('manual').disabled=!db||blocked||!!branch;
+    $('export').disabled=!!branch;
+    $('import').disabled=blocked||!!branch;
     $('library').showModal();
+    $('library').inert=true;changing=true;
     try{await saving;await slots()}catch(err){$('notice').textContent=err.message}
+    finally{changing=false;$('library').inert=false;$('fork').disabled=$('sibling').disabled=blocked}
   };
   const packed=()=>lab.pack(lab.checkpoint(world,selected));
   $('manual').onclick=async()=>{
-    $('manual').disabled=true;
+    $('manual').disabled=true;changing=true;$('library').inert=true;
     try{
       await lab.write(db,'copia-'+Date.now(),0,await packed());
       await slots();$('notice').textContent='Copia guardada en este navegador.';
     }catch(err){$('notice').textContent=err.message}
-    finally{$('manual').disabled=blocked}
+    finally{changing=false;$('library').inert=false;$('manual').disabled=blocked}
   };
   $('export').onclick=async()=>{
     try{
@@ -713,7 +770,7 @@
       if(file.size>32000000)throw Error('El archivo supera 32 MB.');
       const point=await lab.unpack(await file.text());
       const copy=await lab.verifyCopy(point,await independent({point,verify:true}));
-      if(!$('library').open||world!==original||world.day!==day||blocked)return;
+      if(branch||!$('library').open||world!==original||world.day!==day||blocked)return;
       $('library').close();start({point:lab.checkpoint(copy,point.selected),selected:point.selected});
     }catch(err){$('notice').textContent='Se conservó la partida actual. '+err.message}
   };

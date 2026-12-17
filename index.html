@@ -5,26 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#081820">
   <title>CivilSim · Gobierno y civilizaciones</title>
-  <link rel="stylesheet" href="estilos.css?v=3i">
+  <link rel="stylesheet" href="estilos.css?v=4a">
   <script defer src="costas.js"></script>
-  <script defer src="comercio.js?v=3i"></script>
-  <script defer src="sociedad.js?v=3i"></script>
-  <script defer src="motor.js?v=3i"></script>
-  <script defer src="gobierno.js?v=3i"></script>
-  <script defer src="laboratorio.js?v=3i"></script>
-  <script defer src="credito.js?v=3i"></script>
-  <script defer src="actores.js?v=3i"></script>
-  <script defer src="expediente.js?v=3i"></script>
-  <script defer src="lenguaje.js?v=3i"></script>
-  <script defer src="negociar.js?v=3i"></script>
-  <script defer src="acuerdos.js?v=3i"></script>
-  <script defer src="instituciones.js?v=3i"></script>
-  <script defer src="cuotas.js?v=3i"></script>
-  <script defer src="historia.js?v=3i"></script>
-  <script defer src="plaza.js?v=3i"></script>
-  <script defer src="regiones.js?v=3i"></script>
-  <script defer src="panel.js?v=3i"></script>
-  <script defer src="vista.js?v=3i"></script>
+  <script defer src="comercio.js?v=4a"></script>
+  <script defer src="sociedad.js?v=4a"></script>
+  <script defer src="motor.js?v=4a"></script>
+  <script defer src="gobierno.js?v=4a"></script>
+  <script defer src="laboratorio.js?v=4a"></script>
+  <script defer src="credito.js?v=4a"></script>
+  <script defer src="actores.js?v=4a"></script>
+  <script defer src="expediente.js?v=4a"></script>
+  <script defer src="lenguaje.js?v=4a"></script>
+  <script defer src="negociar.js?v=4a"></script>
+  <script defer src="acuerdos.js?v=4a"></script>
+  <script defer src="instituciones.js?v=4a"></script>
+  <script defer src="cuotas.js?v=4a"></script>
+  <script defer src="historia.js?v=4a"></script>
+  <script defer src="plaza.js?v=4a"></script>
+  <script defer src="regiones.js?v=4a"></script>
+  <script defer src="panel.js?v=4a"></script>
+  <script defer src="vista.js?v=4a"></script>
 </head>
 <body>
 <header>
@@ -114,6 +114,14 @@
   <small>En este navegador</small><h2>Partidas</h2>
   <p id="current"></p>
   <div class="actions"><button id="manual">Guardar copia</button><button id="export" class="accent">Exportar archivo</button></div>
+  <section id="branches">
+    <h3>Ramas experimentales</h3>
+    <p>Probá otra decisión sin modificar la partida principal. Cada rama se guarda por separado en este navegador. Al recargar volvés a la principal.</p>
+    <label>Nombre de la nueva rama<input id="branchName" maxlength="40" placeholder="Por ejemplo, delegar por diez días"></label>
+    <button id="fork" class="accent">Crear desde ahora</button>
+    <button id="sibling">Crear desde el mismo origen</button>
+    <div id="branchList"></div>
+  </section>
   <div id="slots"></div>
   <label>Importar una copia verificada<input id="import" type="file" accept=".json,application/json"></label>
   <p role="status" id="notice"></p>
