@@ -166,7 +166,8 @@ globalThis.PanelGobierno=(()=>{
       $('sceneName').textContent=title+' · MVP 3';
       const r=g?.region;
       const routes=playing?g.econ.routes.filter(x=>x.capacity).length:0;
-      $('sceneInfo').textContent=!playing?desc:r.mission?'Delegación en viaje hasta el '+date(r.mission.return):
+      const request=playing&&g.econ.routes.find(a=>a.inbox&&!a.inbox.due);
+      $('sceneInfo').textContent=!playing?desc:request?'Pedido de cupos en Explorar · vence el '+date(request.inbox.limit):r.mission?'Delegación en viaje hasta el '+date(r.mission.return):
         r.bridge&&!r.bridge.opened?'Puente cerrado · Revisá los giros y las constancias en Región.':
         r.fx?.pending?'Gestión comercial en curso · Consultá Mercado.':
         Historia.closed(g)?'Oficina cerrada · '+r.office.done*20+' % de avance':

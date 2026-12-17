@@ -14,7 +14,7 @@ globalThis.Laboratorio=(()=>{
           (r.mission&&r.mission.due<=w.day))errors.push('Región · '+g.name);
         for(const a of e.routes)if(a.capacity){
           const b=w.groups.find(x=>x.id===a.id)?.econ.routes.find(t=>t.id===g.id);
-          if(!b||b.capacity+a.capacity!==4||a.path[0]!==g.id||a.path.at(-1)!==a.id)errors.push('Ruta · '+g.name);
+          if((w.era.protocol&&!Cuotas.audit(w,a,b))||!b||b.capacity+a.capacity!==4||a.path[0]!==g.id||a.path.at(-1)!==a.id)errors.push('Ruta · '+g.name);
         }
         if(w.era.institutions&&!Instituciones.audit(w,g))errors.push('Competencia de reserva · '+g.name);
         if(r?.bridge||r?.fx){

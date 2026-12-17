@@ -8,6 +8,20 @@ globalThis.Regiones=(()=>{
   const title=s=>'<h3>'+s+'</h3>';
   const stats=pairs=>'<div class="ledger">'+pairs.map(([k,v])=>'<span>'+k+'<b>'+v+'</b></span>').join('')+'</div>';
   const progress=(n,max)=>'<progress value="'+n+'" max="'+max+'" aria-label="Avance"></progress>';
+  function negotiation(w,g,a){
+    const m=a.inbox,n=a.outbox,blocked=H.closed(g)||g.politics.bans[a.id]>w.day;
+    let s=a.last?row('Último dictamen · '+D(a.last.day),a.last.result):'';
+    if(a.capped!=null)s+=row('Último pedido limitado a un lote',D(a.capped));
+    if(n)return s+note('Propuesta enviada el '+D(n.day)+' por '+n.author+'. Esperando la constancia de regreso.');
+    if(m){
+      s+=note(m.author+' pidió dos plazas por parte el '+D(m.day)+'. Recibido el '+D(m.arrival)+'. '+m.reason);
+      if(m.due)return s+row(({yes:'Aceptación',no:'Rechazo',timeout:'Vencimiento'})[m.answer]+' en viaje',D(m.due));
+      return s+'<p>Contestá antes del '+D(m.limit)+'. La respuesta tarda '+a.path.length+' días. Hasta entonces rige el reparto actual. El correo ya está pago.</p>'+
+        act('acceptQuota','Aceptar · dos plazas por parte',a.id,blocked)+
+        act('rejectQuota','Rechazar · conservar el reparto',a.id);
+    }
+    return s+(a.capacity!==2?act('reciprocity','Proponer dos plazas por parte · 1 bien',a.id,blocked||free(g)<1):'');
+  }
   function explore(w,g){
     const r=g.region,m=r.mission,links=g.econ.routes.filter(a=>a.capacity);
     let s=title('Exploración · '+g.name)+row('Bienes libres de la comunidad',free(g));
@@ -23,9 +37,11 @@ globalThis.Regiones=(()=>{
       s+='<div class="lane"><b>'+name(w,link.id)+'</b> · '+(link.sea?'Costa':'Tierra')+' · '+D(link.discovered)+
         row('Plazas para pedir · propias / ajenas',link.capacity+' / '+(4-link.capacity))+
         row('Informe de reservas',report?report.days+' días al '+D(report.day):'Sin noticias')+
-        (link.capacity===3?act('reciprocity','Proponer dos plazas por parte · 1 bien',link.id,!!r.talk||free(g)<1):'')+'</div>';
+        (w.era.protocol?negotiation(w,g,link):link.capacity===3?act('reciprocity','Proponer dos plazas por parte · 1 bien',link.id,!!r.talk||free(g)<1):'')+'</div>';
     }
     if(!links.length)s+='<p>Las plazas se reparten al abrir una ruta. La sociedad que financia el viaje recibe tres y la otra una.</p>';
+    if(!w.era.protocol)s+=title('Revisión de cupos')+note('Podés habilitar pedidos de ambas partes en todo el mundo. Guardá una copia antes de cambiar las reglas.')+
+      act('protocol','Activar negociación bilateral · una sesión','',!!r.talk);
     return s+(r.visits.length?title('Bitácora')+r.visits.map(v=>'<p>'+D(v.day)+' · '+v.author+' · '+v.result+'</p>').join(''):'');
   }
   function land(w,g){

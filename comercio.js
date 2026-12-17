@@ -85,6 +85,7 @@ globalThis.Intercambio=(()=>{
       if(request<=0)continue;
       const capacity=best.capacity??Math.max(1,Math.floor(120/best.path.length));
       const held=Math.min(capacity,request);
+      if(w.era?.protocol&&best.capacity===1&&request>held)best.capped=w.day;
       e.held+=held;e.reason='Pedido en viaje · '+held+' lotes';
       m.orders.push({id:g.id,seller:best.id,request,payment:held,capacity,
         path:best.path,day:w.day,due:w.day+(best.capacity?Math.max(7,best.path.length):7),coverage:days,goal:45,netDays:900/g.people});

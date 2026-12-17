@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=3f';
+  const lab=Laboratorio,workerURL='trabajador.js?v=3g';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   const fmt=n=>n.toLocaleString('es-AR');
   const stockDays=g=>g.people?Math.floor(g.stock/g.people):0;
@@ -298,6 +298,9 @@
       html+='<h3>Contactos y rutas</h3><p>La cobertura corresponde al último informe recibido y puede haber cambiado.</p>';
       for(const r of e.routes){
         const news=e.news[r.id];
+        if(r.inbox)html+=row('Revisión con '+known(r.id)?.name,r.inbox.due?'Respuesta en viaje hasta '+sim.label(r.inbox.due):'Resolver antes del '+sim.label(r.inbox.limit));
+        if(r.outbox)html+=row('Propuesta enviada a '+known(r.id)?.name,sim.label(r.outbox.day));
+        if(r.last)html+=row('Cupos · '+sim.label(r.last.day),r.last.result);
         if(r.capacity)html+=row((r.sea?'Costa':'Tierra')+' · '+sim.label(r.discovered),r.capacity+' de 4 plazas');
         html+=route(r.id,r.path.length===2?'1 tramo ·':(r.path.length-1)+' tramos ·')+
           '<div class="muted">'+(g.politics.bans[r.id]>day?'Suspendida hasta '+sim.label(g.politics.bans[r.id]):
@@ -422,7 +425,7 @@
       $('cell').max=world.cells.length;
     }else Object.assign(world,data);
     if(world.game?.pending)running=false;
-    if(world.era&&data.cells&&['islands','exchange'].includes(world.era.scenario))$('layer').selectedIndex=5;
+    if(world.era&&data.cells&&['islands','exchange','quotas'].includes(world.era.scenario))$('layer').selectedIndex=5;
     if(world.game&&!data.cells&&former!==world.game.active)selected=world.game.active;
     if(limited()&&!known(selected))selected=world.game.active;
     const choices=roster();

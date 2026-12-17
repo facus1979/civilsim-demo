@@ -4,6 +4,7 @@ globalThis.Historia=(()=>{
   const scenarios={
     world:['Mundo abierto',0,'Cada región responde al agua, a sus intercambios y a sus instituciones.'],
     islands:['Primer contacto',7,'Nueva Guinea · La comunidad conoce la navegación costera. Explorá para encontrar socios.'],
+    quotas:['Una plaza en disputa',7,'Nueva Guinea · Explorá las costas. Tus socios pueden pedir más capacidad cuando un lote ya no les alcance.'],
     monsoon:['Monzón débil',2,'Cuenca del Indo · Menos lluvias durante seis meses. Compará cosechas y reservas.'],
     exchange:['Dos monedas',0,'Baja Mesopotamia · En Mercado, pedí una cotización e importá alimentos con el capital del gremio.'],
     bridge:['El puente y la sentencia',0,'Baja Mesopotamia · En Región, decidí cómo financiar la reparación frente a una suspensión judicial.'],
@@ -43,8 +44,9 @@ globalThis.Historia=(()=>{
     const target=w.groups[scenarios[scenario][1]];
     w.era={scenario,start:w.day,target:target.id,contacts:0};
     for(const g of w.groups)init(w,g);
-    if(scenario==='assembly')Instituciones.order(w,target,'institutions');
-    if(scenario==='islands')target.region.maritime=true;
+    if(scenario==='quotas')w.era.protocol=true;
+    if(scenario==='assembly'||w.era.protocol)Instituciones.order(w,target,'institutions');
+    if(scenario==='islands'||scenario==='quotas')target.region.maritime=true;
     if(scenario==='exchange')Acuerdos.charter(target);
     if(scenario==='bridge')Acuerdos.bridge(target);
     if((scenario==='bridge'||scenario==='exchange')&&target.id!==w.game?.active)Acuerdos.autonomous(w,target);
@@ -227,6 +229,8 @@ globalThis.Historia=(()=>{
       valid(!r.maritime&&!r.training&&g.adults>=8,'Ya hay un curso, se conoce la navegación o falta personal.');
       spend(g,2);r.training={cycles:0};return 'Se equipó el taller de navegación. Faltan dos ciclos y una prueba.';
     }
+    if(['protocol','acceptQuota','rejectQuota'].includes(type)||(w.era.protocol&&type==='reciprocity'))
+      return Cuotas.order(w,g,type,value);
     if(type==='reciprocity'){
       const a=g.econ.routes.find(x=>x.id===value&&x.sponsor===g.id&&x.capacity===3);
       valid(a&&!r.talk,'No hay una ruta propia para negociar o ya hay un pedido.');
@@ -279,6 +283,7 @@ globalThis.Historia=(()=>{
     if(r.bridge)Acuerdos.work(w,g);
     if(r.bridge||r.fx)Acuerdos.autonomous(w,g);
     rebuild(w,g);culture(w,g);
+    if(w.era.protocol)Cuotas.monthly(w,g);
     if(g.civic?.plaza&&g.people>=20)Plaza.round(w,g);
     if(!r.maritime&&g.society.skills.includes(8)){r.maritime=true;r.training=null}
     if(r.training&&!closed(g)&&g.adults-r.duty-(g.civic?Gobierno.effects(g).busy:0)>=2){
@@ -297,6 +302,7 @@ globalThis.Historia=(()=>{
   }
   function boundary(w,end){
     for(const g of w.groups){
+      if(w.era.protocol)end=Cuotas.boundary(g,end,w.day);
       if(g.region.council)end=Instituciones.boundary(g,end,w.day);
       if(g.region.bridge||g.region.fx)end=Acuerdos.boundary(g,end,w.day);
       for(const d of [g.region.mission?.due,g.region.talk?.due])if(d>w.day)end=Math.min(end,d);
@@ -312,6 +318,7 @@ globalThis.Historia=(()=>{
       if(r.mission?.due===w.day){
         sites??=new Map(w.groups.map(a=>[a.id,a]));mission(w,g,sites);
       }
+      if(w.era.protocol)Cuotas.tick(w,g);
       const t=r.talk;if(t?.due!==w.day)continue;
       const host=Gobierno.find(w,t.to);
       if(!t.sent){
