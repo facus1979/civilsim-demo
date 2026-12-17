@@ -5,26 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#081820">
   <title>CivilSim · Gobierno y civilizaciones</title>
-  <link rel="stylesheet" href="estilos.css?v=3h">
+  <link rel="stylesheet" href="estilos.css?v=3i">
   <script defer src="costas.js"></script>
-  <script defer src="comercio.js?v=3h"></script>
-  <script defer src="sociedad.js?v=3h"></script>
-  <script defer src="motor.js?v=3h"></script>
-  <script defer src="gobierno.js?v=3h"></script>
-  <script defer src="laboratorio.js?v=3h"></script>
-  <script defer src="credito.js?v=3h"></script>
-  <script defer src="actores.js?v=3h"></script>
-  <script defer src="expediente.js?v=3h"></script>
-  <script defer src="lenguaje.js?v=3h"></script>
-  <script defer src="negociar.js?v=3h"></script>
-  <script defer src="acuerdos.js?v=3h"></script>
-  <script defer src="instituciones.js?v=3h"></script>
-  <script defer src="cuotas.js?v=3h"></script>
-  <script defer src="historia.js?v=3h"></script>
-  <script defer src="plaza.js?v=3h"></script>
-  <script defer src="regiones.js?v=3h"></script>
-  <script defer src="panel.js?v=3h"></script>
-  <script defer src="vista.js?v=3h"></script>
+  <script defer src="comercio.js?v=3i"></script>
+  <script defer src="sociedad.js?v=3i"></script>
+  <script defer src="motor.js?v=3i"></script>
+  <script defer src="gobierno.js?v=3i"></script>
+  <script defer src="laboratorio.js?v=3i"></script>
+  <script defer src="credito.js?v=3i"></script>
+  <script defer src="actores.js?v=3i"></script>
+  <script defer src="expediente.js?v=3i"></script>
+  <script defer src="lenguaje.js?v=3i"></script>
+  <script defer src="negociar.js?v=3i"></script>
+  <script defer src="acuerdos.js?v=3i"></script>
+  <script defer src="instituciones.js?v=3i"></script>
+  <script defer src="cuotas.js?v=3i"></script>
+  <script defer src="historia.js?v=3i"></script>
+  <script defer src="plaza.js?v=3i"></script>
+  <script defer src="regiones.js?v=3i"></script>
+  <script defer src="panel.js?v=3i"></script>
+  <script defer src="vista.js?v=3i"></script>
 </head>
 <body>
 <header>
@@ -134,6 +134,12 @@
     <small>CivilSim · 3000 a. C.</small><h2>Nueva simulación</h2>
     <label>Escenario<select id="scenario"></select></label>
     <p id="setting" class="note"></p>
+    <details id="contrast">
+      <summary>Historia y supuestos del escenario</summary>
+      <p><strong id="period"></strong></p>
+      <p id="comparison"></p>
+      <a id="reference" target="_blank" rel="noopener noreferrer"></a>
+    </details>
     <label>Modo de juego<select id="mode"><option value="campaign">Campaña</option><option value="sandbox">Sandbox</option><option value="">Observador mundial</option></select></label>
     <p class="note" id="modeDescription"></p>
     <label id="societyField">Sociedad inicial<select id="society"></select></label>

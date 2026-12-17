@@ -176,3 +176,6 @@ progress::-webkit-progress-value{border-radius:8px;background:var(--mint)}
   #expansion{padding:13px 18px}
   #policy{max-height:41dvh}
 }
+#contrast{padding:8px 10px;border:1px solid var(--edge);border-radius:8px;margin:10px 0}
+#contrast summary,#contrast a{color:var(--mint);font-size:13px}
+#contrast a{display:inline-block;padding:4px 0;overflow-wrap:anywhere}

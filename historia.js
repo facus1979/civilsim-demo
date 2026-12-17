@@ -11,6 +11,29 @@ globalThis.Historia=(()=>{
     assembly:['Diez días de poder',1,'Valle del Nilo · En Consejo, delegá la reserva durante la escasez o negociá una reforma duradera.'],
     port:['El puerto cerrado',0,'Baja Mesopotamia · Una crecida inutilizó la oficina comercial. Elegí cómo recuperar el paso.']
   };
+  // Notas editoriales. No forman parte del estado, la semilla ni los informes diplomáticos.
+  const parallels={
+    cities:['Mesopotamia · III milenio a. C.',
+      'En Ur se usaron materiales llegados de lejos. El mapa simplifica esa diversidad de rutas. El puente, sus tribunales, la crecida y las escuelas son casos inventados.',
+      'The Met · Primeras ciudades','https://www.metmuseum.org/de/essays/art-of-the-first-cities-in-the-third-millennium-b-c'],
+    islands:['Nueva Guinea y Bismarck · hace unos 3300 a 3000 años',
+      'La cerámica ofrece indicios de contactos y transmisión de prácticas. Son posteriores al inicio del juego. Comunidad 072, el viaje de 48 días y los cupos son ficticios.',
+      'PLOS ONE · Cerámica de Wañelek','https://pmc.ncbi.nlm.nih.gov/articles/PMC4557931/'],
+    monsoon:['Indo · unos 4400 a 3400 años antes de 1950',
+      'Se investigan períodos secos prolongados. Acá ensayás seis meses de menor lluvia para observar el suelo y la cosecha. El resultado político queda abierto.',
+      'Communications Earth & Environment · Sequías fluviales','https://www.nature.com/articles/s43247-025-02901-1.pdf'],
+    assembly:['Valle del Nilo · hacia 3100 a. C.',
+      'La unificación de Egipto se asocia a una monarquía. En esta prueba contrafactual la semilla 1979 a escala base propone un consejo de cinco integrantes.',
+      'Ashmolean Museum · Orígenes de Egipto','https://www.ashmolean.org/egypt-and-its-origins-gallery'],
+    exchange:['Anatolia · siglos XX y XIX a. C.',
+      'Hay registros posteriores de deudas en plata y pagos por etapas. Las dos monedas, el corresponsal y las tasas del juego son supuestos para comparar formas de pago.',
+      'The Met · Préstamo de plata en Kanesh','https://www.metmuseum.org/art/collection/search/325858']
+  };
+  parallels.world=parallels.bridge=parallels.port=parallels.cities;
+  parallels.quotas=parallels.islands;
+  function context(scenario){
+    return parallels[scenario];
+  }
   const authorities=['Consejo','Regencia','Delegación técnica'];
   const modes=['Tierra adentro','Costas e islas'];
   const valid=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -339,6 +362,6 @@ globalThis.Historia=(()=>{
     if(!w.game)begin(w,scenario);
     else Gobierno.command(w,{type:'era',value:scenario,actor:w.game.active,day:w.day,sequence:w.game.actions.length});
   }
-  return {configure,scenarios,authorities,interpretations,modes,begin,init,terrain,weather,environment,repair,closed,
+  return {configure,scenarios,context,authorities,interpretations,modes,begin,init,terrain,weather,environment,repair,closed,
     order,monthly,sample,receive,boundary,tick};
 })();

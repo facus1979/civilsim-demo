@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=3h';
+  const lab=Laboratorio,workerURL='trabajador.js?v=3i';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   const fmt=n=>n.toLocaleString('es-AR');
   const stockDays=g=>g.people?Math.floor(g.stock/g.people):0;
@@ -510,6 +510,11 @@
   function scene(){
     const [title,index,desc]=Historia.scenarios[$('scenario').value];
     $('setting').textContent=desc+' Escenario sintético.';
+    const [period,comparison,source,url]=Historia.context($('scenario').value);
+    $('period').textContent=period;
+    $('comparison').textContent=comparison;
+    $('reference').textContent=source+' ↗';
+    $('reference').href=url;
     $('climate').disabled=$('scenario').value!=='world';
     if($('climate').disabled)$('climate').value='base';
     if($('mode').value&&index>=0){$('society').selectedIndex=index;preview()}
