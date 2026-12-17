@@ -100,7 +100,7 @@ globalThis.Mesa=(()=>{
       act('withdraw','Tramitar retiros por 30 UM','',r.deposits-r.pending<30)+
       title('Molino · informe de la empresa')+row('Ventas acumuladas',a.turnover)+row('Caja del molino',a.cash)+row('Salarios pendientes',a.wages)+
       row('Capital e intereses exigibles',a.principal+a.interest)+row('Pagado al banco',a.paid)+
-      (a.impaired?note('Crédito dado de baja. Se mantiene el reclamo legal.'):a.arrears?
+      (a.impaired?note('Crédito dado de baja. Se mantiene el reclamo legal.'+(c.plaza?' Revisá el convenio de pagos en Mercado.':'')):a.arrears?
         act('loss','Dictaminar pérdida sin recupero · requiere mayoría'):act('renew','Evaluar otro préstamo de 100 UM','',!!a.principal))+
       title('Tesoro · deuda pública')+row('Caja para vencimientos',f.publicCash)+
       (d?row('Autorizó',d.leader)+row('Vencimiento',date(d.due))+row(d.arrears?'En mora':'Por pagar',d.principal+d.interest)+

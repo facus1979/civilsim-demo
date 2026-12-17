@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=3g';
+  const lab=Laboratorio,workerURL='trabajador.js?v=3h';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   const fmt=n=>n.toLocaleString('es-AR');
   const stockDays=g=>g.people?Math.floor(g.stock/g.people):0;

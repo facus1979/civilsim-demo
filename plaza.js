@@ -27,6 +27,45 @@ globalThis.Plaza=(()=>{
     const p=g.civic?.plaza;
     if(p){g.stock+=p.store;p.store=0}
   }
+  // El banco mantiene la baja hasta cobrar. El molino solo reinvierte caja propia.
+  function reschedule(w,g,buffer){
+    const c=g.civic,p=c.plaza,f=c.finance;
+    check(p&&f?.firm.impaired&&f.firm.arrears&&!p.plan?.active,'Hace falta una deuda dada de baja y sin convenio vigente.');
+    check([10,20].includes(buffer)&&Gobierno.seats(g,'protect')>=3,'Se necesitan tres apoyos y un límite de 10 o 20 UM.');
+    check(!f.bank.pending,'Hay retiros sin atender. La entidad no puede diferir el cobro.');
+    const a=f.firm;
+    if(!p.coverage){
+      p.coverage=true;
+      p.denied=g.people>=20?c.money.last?.unmet??0:0;
+    }
+    p.plan={day:w.day,author:g.politics.leader,active:true,buffer,rounds:0,
+      debt:a.principal+a.interest,initialLoss:f.bank.loss,paid:0,principal:0,loan:f.loans};
+    c.support=Math.max(0,c.support-2);
+    return 'El convenio reserva hasta '+buffer+' UM para insumos durante seis ruedas. El banco recibe el excedente. Costo político · dos puntos.';
+  }
+  function recover(w,g){
+    const c=g.civic,f=c.finance,a=f.firm,b=f.bank,t=c.plaza.plan;
+    t.rounds++;
+    const cash=Math.max(0,a.cash-t.buffer);
+    const interest=Math.min(a.interest,cash),principal=Math.min(a.impaired,cash-interest);
+    const payment=interest+principal;
+    a.cash-=payment;a.paid+=payment;a.principal-=principal;a.interest-=interest;a.impaired-=principal;
+    a.arrears=!!(a.interest+a.principal);
+    b.cash+=payment;b.interest+=interest;b.loss-=principal;
+    t.paid+=payment;t.principal+=principal;
+    if(!a.arrears||t.rounds===6){t.active=false;t.end=w.day}
+    Credito.withdraw(f,0);Credito.report(f,w.day);
+    Intercambio.record(w,g,'Convenio','Rueda '+t.rounds+' · el banco cobró '+payment+' UM. Deuda legal restante · '+(a.principal+a.interest)+' UM.');
+    return {payment,remaining:a.principal+a.interest,equity:Credito.equity(b)};
+  }
+  function validPlan(p,f){
+    const t=p.plan;
+    if(!t)return true;
+    if(!f||![10,20].includes(t.buffer)||![t.rounds,t.debt,t.initialLoss,t.paid,t.principal].every(x=>Number.isSafeInteger(x)&&x>=0))return false;
+    return t.rounds<=6&&t.principal<=t.paid&&t.principal<=t.initialLoss&&t.paid<=t.debt&&
+      t.active===(t.rounds<6&&t.paid<t.debt)&&
+      (t.loan<f.loans&&!t.active||t.loan===f.loans&&(t.debt===t.paid+f.firm.principal+f.firm.interest&&t.initialLoss===t.principal+f.bank.loss));
+  }
   function round(w,g){
     const c=g.civic,m=c.money,p=c.plaza,f=c.finance;
     const prior=p.history[0];
@@ -34,7 +73,10 @@ globalThis.Plaza=(()=>{
       const draw=100*(f.loans-p.loans);
       p.prepaid+=draw;p.received+=draw;p.loans=f.loans;
     }
-    const budget=p.prepaid+p.cash+(f?Math.max(0,f.firm.cash-f.firm.wages-f.firm.principal-f.firm.interest):0);
+    const planActive=p.plan?.active;
+    const working=f?Math.max(0,f.firm.cash-f.firm.wages):0;
+    const budget=p.prepaid+p.cash+(planActive?Math.min(working,p.plan.buffer):
+      f?Math.max(0,working-f.firm.principal-f.firm.interest):0);
     const slots=Math.max(0,g.adults-Gobierno.effects(g).busy-g.region.duty);
     const supply=Math.min(g.stock,slots*4,Math.max(0,(Gobierno.days(g)<15?16:20)-p.store));
     const next=plan(prior,supply,budget,p.store);
@@ -60,9 +102,11 @@ globalThis.Plaza=(()=>{
     const index=basket(next.price);
     const entry={...next,day:w.day,left:sale.left,sold:sale.sold,solvent:potential-sale.sold,index,
       inflation:rate(index,prior?.index),receipts:sale.receipts,finance:budget,policy};
+    if(planActive)entry.recovery=recover(w,g);
     p.history.unshift(entry);p.history.length=Math.min(12,p.history.length);p.rounds++;
     m.last={...sale,day:w.day};m.turnover+=sale.receipts;m.transfers+=sale.tax;m.lost+=sale.unmet;
     c.excluded=sale.unmet;
+    if(p.coverage)p.denied=sale.unmet;
     if(sale.unmet)c.support=Math.max(0,c.support-2);
     Intercambio.record(w,g,'Mercado',entry.reason+' · '+next.produced+' sacos nuevos, '+sale.sold+' vendidos a '+sale.price+' '+p.unit+'.');
   }
@@ -74,10 +118,13 @@ globalThis.Plaza=(()=>{
     if(kind==='capital')b.capital+=8;else b.assistance+=8;
     Credito.withdraw(f,0);
   }
-  function order(w,g,type){
+  function order(w,g,type,value){
+    if(type==='workout')return reschedule(w,g,value);
     const c=g.civic,p=c.plaza,f=c.finance;
     if(type==='prices'){
-      launch(g,w.day);return 'El molino revisará producción y precios desde la próxima ronda.';
+      launch(g,w.day);
+      if(value==='coverage')c.plaza.coverage=true;
+      return 'El molino revisará producción y precios desde la próxima ronda.';
     }
     check(p,'Habilitá la revisión de precios.');
     if(type==='issue'){
@@ -94,7 +141,7 @@ globalThis.Plaza=(()=>{
   }
   function audit(g){
     const c=g.civic,p=c.plaza,f=c.finance;
-    return [p.cash,p.prepaid,p.used,p.earned,p.store,p.sponsor,p.issued].every(x=>Number.isSafeInteger(x)&&x>=0)&&
+    return validPlan(p,f)&&[p.cash,p.prepaid,p.used,p.earned,p.store,p.sponsor,p.issued].every(x=>Number.isSafeInteger(x)&&x>=0)&&
       p.store<=20&&p.initial+p.earned+p.received===p.used+p.cash+p.prepaid&&
       p.sponsor+(p.aid?8:0)===8&&(!p.aid||(p.aid==='capital'?f.bank.capital===18:f.bank.assistance===8));
   }

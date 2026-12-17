@@ -147,7 +147,14 @@ globalThis.Gobierno=(()=>{
     const t=c.term;
     t.months++;if(days(g)>=30)t.safe++;
     c.sessions=0;c.appealed=false;
-    c.support=clamp(c.support+(g.lastMonth?.gap?-6:days(g)>=30?1:-1));
+    // Los hogares excluidos ya descontaron apoyo en la rueda del molino.
+    // Conservar las raciones faltantes en el balance físico y aislar el resto de la escasez.
+    let gap=g.lastMonth?.gap??0;
+    if(c.plaza?.coverage){
+      gap=Math.max(0,gap-(c.plaza.denied??0));
+      c.plaza.denied=0;
+    }
+    c.support=clamp(c.support+(gap?-6:days(g)>=30?1:-1));
     if(t.due<=w.day&&!t.result)t.result=score(g);
     if(g.politics.leader!==t.leader){
       finish(w,g);beginTerm(w,g);

@@ -151,19 +151,31 @@ globalThis.Regiones=(()=>{
     else s+=r.archives.map((x,i)=>act('teach','Enseñar '+Sociedades.skill(x.skill)+' · 2 bienes · 3 ciclos',i,free(g)<2)).join('');
     return s;
   }
+  function recovery(c){
+    const f=c.finance,p=c.plaza,t=p.plan,a=f.firm;
+    let s=title('Continuidad del molino')+row('Caja de la empresa',a.cash+' UM')+
+      row('Deuda legal',a.principal+a.interest+' UM')+row('Pérdida bancaria pendiente',f.bank.loss+' UM');
+    if(t)s+=note('Convenio de '+t.author+' del '+D(t.day)+' · '+(t.active?'vigente':'terminado')+' · '+t.rounds+' de 6 ruedas. Caja protegida hasta '+t.buffer+' UM.')+
+      row('Cobrado sobre deuda original',t.paid+' / '+t.debt+' UM')+row('Capital recuperado',t.principal+' UM');
+    if(a.impaired&&!t?.active)s+='<p>Con tres apoyos podés reservar caja propia para insumos. El excedente paga primero intereses y después capital. Solo lo cobrado reduce la deuda. El convenio dura hasta seis ruedas y cuesta dos puntos de apoyo.</p>'+
+      (f.bank.pending?note('Primero hay que atender los retiros en espera.'):'')+
+      [10,20].map(n=>act('workout','Proteger hasta '+n+' UM · '+n/5+' sacos por rueda',n,!!f.bank.pending)).join('');
+    return s;
+  }
   function economy(w,g){
     const c=g.civic,p=c.plaza,f=c.finance;
     const exchange=currency(w,g);
     if(!p)return exchange+title('Mercado regional')+
       note('En Hacienda habilitá el mercado con moneda local. Después podés autorizar al molino a revisar su precio cada mes.')+
       '<p>El costo de reposición es de 5 UM por saco. Cada cuatro sacos demandan un puesto de trabajo. Con ventas bajas quedan existencias y baja el margen. La falta de crédito puede reducir la producción.</p>'+
-      act('prices','Habilitar precios variables','',!c.money);
+      act('prices','Habilitar precios variables','coverage',!c.money);
     const last=p.history[0];
     let s=exchange+title('Molino · '+p.unit)+
       (last?stats([['Precio',last.price],['Producción',last.produced],['Ventas',last.sold],['Puestos',last.jobs]])+
         note(last.reason+' · '+last.finance+' UM disponibles al planificar. Se usaron '+last.cost+' UM.')+
         row('Sacos en depósito',last.left)+row('Canasta de dos sacos y tela',last.index+' UM')+
         row('Variación mensual',last.inflation===null?'Sin comparación':last.inflation.toLocaleString('es-AR')+' %')+
+        (p.plan?'<details><summary>Pagos y puestos por rueda</summary>'+p.history.filter(x=>x.recovery).map(x=>'<p>'+D(x.day)+' · '+x.jobs+' puestos · pago '+x.recovery.payment+' UM · deuda '+x.recovery.remaining+' UM · patrimonio '+x.recovery.equity+' UM</p>').join('')+'</details>':'')+
         '<details><summary>Últimos cierres</summary><table><thead><tr><th>Fecha</th><th>Precio</th><th>Sacos</th><th>Cobro</th></tr></thead><tbody>'+
         p.history.map(x=>'<tr><td>'+D(x.day)+'</td><td>'+x.price+'</td><td>'+x.sold+'</td><td>'+x.receipts+'</td></tr>').join('')+'</tbody></table></details>':
         note('Primera revisión al abrir el próximo mes.'))+
@@ -174,7 +186,7 @@ globalThis.Regiones=(()=>{
     s+=news.length?news.map(n=>row(name(w,n.from)+' · '+D(n.quote.day),n.quote.price+' '+n.quote.unit+' por saco')).join(''):'<p>Sin precios externos confirmados. Los informes viajan por las rutas comerciales.</p>';
     if(!f)return s+note('En Crédito podés autorizar un banco local.');
     const eq=Credito.equity(f.bank),off=!(eq<0||f.bank.pending)||!!p.aid;
-    return s+title('Estabilidad bancaria')+stats([['Caja',f.bank.cash],['Depósitos',f.bank.deposits],['Patrimonio',eq],['Mutual',p.sponsor]])+
+    return s+recovery(c)+title('Estabilidad bancaria')+stats([['Caja',f.bank.cash],['Depósitos',f.bank.deposits],['Patrimonio',eq],['Mutual',p.sponsor]])+
       (p.aid?note(p.aid==='capital'?'La mutual recibió participación por 8 UM.':'El banco le debe 8 UM a la mutual.'):
         '<p>Ante retiros pendientes o patrimonio negativo, la mutual dispone de ocho UM. El préstamo crea una deuda. El aporte de capital cambia la propiedad. Cada intervención cuesta dos puntos de apoyo.</p>'+
         act('liquidity','Aceptar préstamo de la mutual · 8 UM','',off)+act('capital','Incorporar a la mutual como socia · 8 UM','',off));
