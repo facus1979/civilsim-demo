@@ -346,12 +346,39 @@ globalThis.Gobierno=(()=>{
     c.sessions++;
     note(w,g,p.leader+' · '+text,'Decisión');
   }
-  function command(w,action){
+  // La autorización viene del contenedor local de la rama. Nunca de una orden o de un archivo importado.
+  const intervention=type=>typeof type==='string'&&type.startsWith('lab.');
+  function intervene(w,type,value){
+    const g=find(w,value?.id),amount=value?.amount;
+    requireThat(g?.people>0,'Elegí una sociedad habitada.');
+    if(type==='lab.food'){
+      requireThat(Number.isSafeInteger(amount)&&amount!==0&&Math.abs(amount)<=1000000000&&
+        Number.isSafeInteger(g.stock+amount)&&g.stock+amount>=0,'Revisá la cantidad. El depósito no puede quedar en negativo.');
+      g.stock+=amount;
+      Intercambio.record(w,g,'Laboratorio','Ajuste externo de '+amount+' raciones. Saldo '+g.stock+'.');
+    }else{
+      const policy=type.slice(4);
+      requireThat(['reserve','levy','care','stopTax'].includes(policy),'Intervención desconocida.');
+      const installed=!!g.civic;
+      if(!installed)install(w,g);
+      try{measure(w,g,policy,amount)}
+      catch(error){if(!installed)delete g.civic;throw error}
+    }
+    return {id:g.id,amount};
+  }
+  function command(w,action,trial=false){
     const game=w.game,g=home(w);
     requireThat(game&&g&&!game.ended,'Esta partida no permite intervenir.');
     const {type,value=null}=action;
     requireThat(action.actor===g.id&&action.day===w.day&&action.sequence===game.actions.length,'La orden ya se resolvió o cambió el gobierno.');
     const pending=game.pending;
+    if(intervention(type)){
+      requireThat(trial&&!game.strict,'Las intervenciones requieren una rama de laboratorio.');
+      requireThat(!pending&&!game.exile,'Resolvé primero la consulta del gobierno.');
+      const entry=intervene(w,type,value);
+      game.actions.push({day:w.day,actor:g.id,sequence:game.actions.length,type,value:entry});
+      return;
+    }
     if(pending){
       if(['division','exile'].includes(pending.kind)){
         requireThat(type==='choose'&&pending.choices.includes(value),'Elegí una sucesora vinculada.');
@@ -393,13 +420,13 @@ globalThis.Gobierno=(()=>{
     }
     game.actions.push({day:w.day,actor:g.id,sequence:game.actions.length,type,value});
   }
-  function replay(source,coasts,until=source.day){
+  function replay(source,coasts,until=source.day,trial=false){
     const w=CivilSim.create(source.seed,coasts,source.large,source.stress);
     if(source.game){
       start(w,source.game.mode,source.game.origin,!!source.game.modern,source.game.strict);
       for(const action of source.game.actions){
         if(action.day>until)break;
-        CivilSim.advance(w,action.day);command(w,action);
+        CivilSim.advance(w,action.day);command(w,action,trial);
       }
     }
     CivilSim.advance(w,until);
@@ -412,7 +439,7 @@ globalThis.Gobierno=(()=>{
     // El inicio de escenario no es una decisión de gobierno.
     return !(action.type==='era'&&action.sequence===0&&action.day===0);
   }
-  function beforeDecision(source,coasts,index){
+  function beforeDecision(source,coasts,index,trial=false){
     requireThat(!restricted(source),'La campaña estricta sigue activa.');
     const game=source.game,action=game?.actions[index];
     requireThat(Number.isInteger(index)&&index>=0&&action?.sequence===index&&recoverable(action)&&
@@ -420,11 +447,11 @@ globalThis.Gobierno=(()=>{
     // Solo la trayectoria anterior. El ancla de calendario del presente no pertenece al pasado.
     const {seed,large,stress}=source;
     const {mode,origin,modern}=game;
-    const w=replay({seed,large,stress,day:action.day,game:{mode,origin,modern,actions:game.actions.slice(0,index)}},coasts);
+    const w=replay({seed,large,stress,day:action.day,game:{mode,origin,modern,actions:game.actions.slice(0,index)}},coasts,action.day,trial);
     requireThat(!w.game.ended&&w.game.active===action.actor&&w.game.actions.length===index,
       'La decisión ya no coincide con el registro.');
     return w;
   }
-  return {start,command,replay,restricted,recoverable,beforeDecision,limited,home,find,days,available,offices,areas,goals,
+  return {start,command,replay,intervention,restricted,recoverable,beforeDecision,limited,home,find,days,available,offices,areas,goals,
     market,localMarket,capacity,score,termsDue,work,effects,boundary,tick,seats,continuity};
 })();

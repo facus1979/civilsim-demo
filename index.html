@@ -5,26 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#081820">
   <title>CivilSim · Gobierno y civilizaciones</title>
-  <link rel="stylesheet" href="estilos.css?v=4c">
+  <link rel="stylesheet" href="estilos.css?v=4d">
   <script defer src="costas.js"></script>
-  <script defer src="comercio.js?v=4c"></script>
-  <script defer src="sociedad.js?v=4c"></script>
-  <script defer src="motor.js?v=4c"></script>
-  <script defer src="gobierno.js?v=4c"></script>
-  <script defer src="laboratorio.js?v=4c"></script>
-  <script defer src="credito.js?v=4c"></script>
-  <script defer src="actores.js?v=4c"></script>
-  <script defer src="expediente.js?v=4c"></script>
-  <script defer src="lenguaje.js?v=4c"></script>
-  <script defer src="negociar.js?v=4c"></script>
-  <script defer src="acuerdos.js?v=4c"></script>
-  <script defer src="instituciones.js?v=4c"></script>
-  <script defer src="cuotas.js?v=4c"></script>
-  <script defer src="historia.js?v=4c"></script>
-  <script defer src="plaza.js?v=4c"></script>
-  <script defer src="regiones.js?v=4c"></script>
-  <script defer src="panel.js?v=4c"></script>
-  <script defer src="vista.js?v=4c"></script>
+  <script defer src="comercio.js?v=4d"></script>
+  <script defer src="sociedad.js?v=4d"></script>
+  <script defer src="motor.js?v=4d"></script>
+  <script defer src="gobierno.js?v=4d"></script>
+  <script defer src="laboratorio.js?v=4d"></script>
+  <script defer src="credito.js?v=4d"></script>
+  <script defer src="actores.js?v=4d"></script>
+  <script defer src="expediente.js?v=4d"></script>
+  <script defer src="lenguaje.js?v=4d"></script>
+  <script defer src="negociar.js?v=4d"></script>
+  <script defer src="acuerdos.js?v=4d"></script>
+  <script defer src="instituciones.js?v=4d"></script>
+  <script defer src="cuotas.js?v=4d"></script>
+  <script defer src="historia.js?v=4d"></script>
+  <script defer src="plaza.js?v=4d"></script>
+  <script defer src="regiones.js?v=4d"></script>
+  <script defer src="panel.js?v=4d"></script>
+  <script defer src="vista.js?v=4d"></script>
 </head>
 <body>
 <header>
@@ -128,6 +128,25 @@
       <button id="forkBefore">Crear rama antes de esta orden</button>
     </details>
     <p id="noOrders" class="note">Todavía no hay órdenes de gobierno para revisar.</p>
+    <details id="trialPanel" hidden>
+      <summary>Laboratorio de la rama</summary>
+      <p>Solo en esta rama podés ver depósitos e intervenir en varias sociedades el mismo día. Cada gobierno conserva sus sesiones, votos y costos.</p>
+      <label>Sociedad<select id="trialSociety"></select></label>
+      <p id="trialState"></p>
+      <label>Intervención<select id="trialKind">
+        <option value="reserve">Proponer una reserva de alimentos</option>
+        <option value="levy">Recaudar un tributo</option>
+        <option value="stopTax">Suspender el tributo</option>
+        <option value="care">Alternar la atención comunitaria</option>
+        <option value="food">Editar el depósito de raciones</option>
+      </select></label>
+      <label id="policyField">Medida<select id="trialPolicy"></select></label>
+      <label id="foodField" hidden>Ajuste de raciones, positivo o negativo<input type="number" id="trialFood" step="1" placeholder="Por ejemplo, -100"></label>
+      <p id="trialReason" class="note"></p>
+      <button id="trialApply" class="accent">Aplicar en esta rama</button>
+      <p id="trialStatus" role="status"></p>
+      <details><summary>Últimas intervenciones</summary><p id="trialLog"></p></details>
+    </details>
     <details id="pairedPanel" hidden>
       <summary>Comparar alternativas</summary>
       <label>Comparar la rama actual con<select id="pairedPeer"></select></label>

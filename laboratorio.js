@@ -5,6 +5,12 @@ globalThis.Laboratorio=(()=>{
   function audit(w) {
     const errors=[];
     let food=0,people=0,goods=0,payments=0;
+    const adjustments=new Map();
+    for(const action of w.game?.actions??[]){
+      if(action.type!=='lab.food')continue;
+      const {id,amount}=action.value;
+      adjustments.set(id,(adjustments.get(id)??0)+amount);
+    }
     for(const g of w.groups){
       const e=g.econ,c=g.civic;
       if(w.era){
@@ -36,7 +42,7 @@ globalThis.Laboratorio=(()=>{
       }
       if(g.people!==g.children+g.adults+g.elders ||
         g.people!==g.initialPeople+g.births-g.deaths+g.immigrants-g.emigrants ||
-        g.stock+(c?.plaza?.store||0)!==g.initial+g.produced+g.received+e.bought-g.sent-e.sold-g.consumed ||
+        g.stock+(c?.plaza?.store||0)!==g.initial+g.produced+g.received+e.bought-g.sent-e.sold-g.consumed+(adjustments.get(g.id)??0) ||
         g.demand!==g.consumed+g.missing || e.goods!==e.initial+e.made+e.earned-e.paid-e.used ||
         ![g.children,g.adults,g.elders,g.stock,g.crop,e.goods,e.held,e.goods-e.held]
           .every(n=>Number.isSafeInteger(n)&&n>=0))errors.push('Balance local · '+g.name);
@@ -109,6 +115,7 @@ globalThis.Laboratorio=(()=>{
     return JSON.stringify({body,hash:await checksum(body)});
   }
   async function portable(w,selected){
+    if(w.game?.actions.some(a=>Gobierno.intervention(a.type)))throw Error('Las intervenciones quedan en la rama local.');
     const point=checkpoint(w,selected);
     if(!w.game)return pack(point);
     const {seed,day,stress,large,anchor}=w;
@@ -248,7 +255,7 @@ globalThis.Laboratorio=(()=>{
         CivilSim.advance(w,order.day);
         if(gone()&&order.type!=='choose')return {status:'lost'};
         if(w.day!==order.day||w.game.active!==order.actor)return {status:'unavailable'};
-        try{Gobierno.command(w,order)}
+        try{Gobierno.command(w,order,true)}
         catch(error){
           // En la semilla de referencia un fallo al reproducir es un error, no una muestra descartable.
           if(seed===base.seed)throw error;

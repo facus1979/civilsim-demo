@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=4c';
+  const lab=Laboratorio,workerURL='trabajador.js?v=4d';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   let slot='auto',branch,changing=false;
   const fmt=n=>n.toLocaleString('es-AR');
@@ -21,8 +21,8 @@
     const action={day:world.day,actor:world.game.active,sequence:world.game.actions.length,type,value};
     busy=true;controls();
     if(fallback){
-      try{gov.command(world,action);receive(lab.state(world))}
-      catch(err){busy=false;controls();panel.error(err.message)}
+      try{gov.command(world,action,!!branch);receive(lab.state(world))}
+      catch(err){busy=false;controls();if(applyingTrial)finishTrial(err.message);else panel.error(err.message)}
     }else worker.postMessage({action});
   }
   function openGovernment(){
@@ -403,6 +403,7 @@
   function halt(message){
     busy=false;blocked=true;pause();
     $('save').textContent=message;
+    if(applyingTrial)finishTrial(message);
   }
   function persist(){
     if(blocked)return;
@@ -438,6 +439,7 @@
     if(data.cells||wasLimited!==limited())$('layer').onchange();else render();
     if(world.game?.pending&&!$('council').open&&!document.querySelector('dialog[open]'))openGovernment();
     if(save)persist();
+    if(applyingTrial)finishTrial();
   }
   function start(options,save=true,message=''){
     running=false;busy=true;controls();worker?.terminate();selected=options.selected;
@@ -462,7 +464,7 @@
       worker=new Worker(workerURL);
       let initialized=false;
       worker.onmessage=e=>{
-        if(e.data.rejected){busy=false;controls();panel.error(e.data.error);return}
+        if(e.data.rejected){busy=false;controls();if(applyingTrial)finishTrial(e.data.error);else panel.error(e.data.error);return}
         if(e.data.error){worker.terminate();fallback=true;halt(e.data.error);return}
         if(initialized)receive(e.data);else ready(e.data);
         initialized=true;
@@ -471,8 +473,9 @@
         worker.terminate();
         if(!initialized)return local();
         fallback=true;busy=false;pause();$('save').textContent='Cálculo local activado';
+        if(applyingTrial)finishTrial('No se pudo aplicar la intervención. Volvé a intentar.');
       };
-      worker.postMessage({...options,start:true});
+      worker.postMessage({...options,start:true,trial:!!branch});
     }catch{local()}
   }
   function step(unit,years=0){
@@ -565,8 +568,8 @@
   // Las consultas históricas y comparaciones usan otro mundo, sin escribir en la partida.
   function independent(options){
     if(!window.Worker||location.protocol==='file:'){
-      if(options.before!==undefined)return Promise.resolve(gov.beforeDecision(options.history,coasts,options.before));
-      if(options.history)return Promise.resolve(gov.replay(options.history,coasts,options.day));
+      if(options.before!==undefined)return Promise.resolve(gov.beforeDecision(options.history,coasts,options.before,!!branch));
+      if(options.history)return Promise.resolve(gov.replay(options.history,coasts,options.day,!!branch));
       if(options.paired)return Promise.resolve(lab.paired(options.paired,coasts));
       if(options.experiment)return Promise.resolve(lab.run(options,coasts));
       if(options.point)return Promise.resolve(lab.restore(options.point,coasts,true));
@@ -581,7 +584,7 @@
         job.terminate();
         if(data.error)reject(Error(data.error));else resolve(data.result??data);
       };
-      job.postMessage({...options,start:true});
+      job.postMessage({...options,start:true,trial:!!branch&&!!options.history});
     });
   }
   const profile=()=>({seed:world.seed,stress:world.stress,large:world.large,scenario:world.era?.scenario});
@@ -665,6 +668,70 @@
   };
   const describe=point=>(point.world.game?.mode==='campaign'?'Campaña · ':point.world.game?'Sandbox · ':'Observador · ')+sim.label(point.world.day)+' · Semilla '+point.world.seed+
     (point.world.large?' · Ampliada':' · Base')+(point.world.stress?' · Sequía':'');
+  // El editor trabaja sobre el mismo mundo y el mismo autoguardado que el gobierno de la rama.
+  let applyingTrial=false;
+  function trialLabel(action){
+    const {id,amount}=action.value;
+    const title={food:'ajuste externo de '+amount+' raciones',reserve:'reserva de '+amount+' días',
+      levy:'tributo de '+amount,stopTax:'suspender tributo',care:'atención comunitaria'};
+    return (gov.find(world,id)?.name??label(id))+' · '+title[action.type.slice(4)];
+  }
+  function trialState(){
+    if(!branch||!world.game)return;
+    const g=gov.find(world,+$('trialSociety').value);
+    if(!g)return;
+    const c=g.civic;
+    $('trialState').textContent=fmt(g.people)+' habitantes · '+fmt(g.stock)+' raciones · '+g.politics.reserve+
+      ' días de protección · '+fmt(gov.available(g))+' bienes libres · tesoro '+fmt(c?.treasury??0)+
+      ' · sesiones usadas '+(c?.sessions??0)+' de '+gov.capacity(g)+(c?.care?' · atención activa':'');
+    const recent=world.game.actions.filter(a=>gov.intervention(a.type)).slice(-12).reverse();
+    $('trialLog').textContent=recent.map(a=>sim.label(a.day)+' · '+trialLabel(a)).join('\n')||'Sin intervenciones.';
+  }
+  function trialOptions(){
+    const type=$('trialKind').value;
+    $('foodField').hidden=type!=='food';
+    $('policyField').hidden=!['levy','reserve'].includes(type);
+    const opts=type==='levy'?[1,2,3]:[35,55,75];
+    $('trialPolicy').replaceChildren(...opts.map(n=>new Option(n+(type==='levy'?(n===1?' bien':' bienes'):' días'),n)));
+    $('trialReason').textContent=type==='food'?'Es una variación externa registrada. No es cosecha ni comercio. No usa sesiones.':
+      'Usa una sesión de esta sociedad. Su consejo puede rechazar la medida.';
+    $('trialStatus').textContent='';
+  }
+  function trialSetup(){
+    const box=$('trialPanel');
+    box.open=false;box.hidden=!branch||!world.game||world.game.ended||gov.restricted(world)||world.game.exile||!!world.game.pending;
+    $('trialSociety').replaceChildren();$('trialState').textContent=$('trialLog').textContent=$('trialStatus').textContent='';
+    if(box.hidden)return;
+    $('trialSociety').replaceChildren(...world.groups.filter(g=>g.people).map(g=>new Option(g.name,g.id)));
+    $('trialSociety').value=String(world.game.active);
+    $('trialKind').value='reserve';$('trialFood').value='';
+    $('trialApply').disabled=blocked;
+    trialOptions();trialState();
+  }
+  $('trialSociety').onchange=()=>{trialState();$('trialStatus').textContent=''};
+  $('trialKind').onchange=trialOptions;
+  $('trialApply').onclick=()=>{
+    if(!branch||$('trialPanel').hidden||busy||blocked||changing||!$('library').open)return;
+    const type=$('trialKind').value;
+    const amount=type==='food'?Number($('trialFood').value):['levy','reserve'].includes(type)?Number($('trialPolicy').value):null;
+    applyingTrial=changing=true;$('library').inert=true;
+    $('trialStatus').textContent='Aplicando en la rama…';
+    doAction('lab.'+type,{id:+$('trialSociety').value,amount});
+  };
+  async function finishTrial(error){
+    if(!applyingTrial)return;
+    applyingTrial=false;
+    try{
+      if(error){$('trialStatus').textContent=error;return}
+      await saving;
+      if(blocked){$('trialStatus').textContent=$('save').textContent;return}
+      const a=world.game.actions.at(-1),g=gov.find(world,a.value.id);
+      $('trialStatus').textContent=g.name+' · '+(a.type==='lab.food'?g.log[0].text:g.civic.last);
+      $('trialFood').value='';
+      trialState();decisionPicker();await slots();
+    }catch(err){$('trialStatus').textContent=err.message}
+    finally{changing=false;$('library').inert=false}
+  }
   const decisionNames={
     levy:'Recaudar',stopTax:'Suspender cobro',reserve:'Reserva de alimentos',cabinet:'Cambiar gabinete',
     delegate:'Delegar',audit:'Auditar',canal:'Construir canal',school:'Taller',care:'Atención comunitaria',
@@ -685,6 +752,7 @@
     issue:'Emitir',renew:'Renovar crédito',quote:'Cotizar',buy:'Comprar',direct:'Giro directo',export:'Exportar'
   };
   function orderTitle(a){
+    if(gov.intervention(a.type))return trialLabel(a);
     if(a.type==='resolveFile')return 'Siracusa · '+Expediente.choices[a.value];
     const title=decisionNames[a.type.replace(/^region\./,'')]??'Decisión de gobierno';
     return a.type==='reserve'?title+' · '+a.value+' días':title;
@@ -752,7 +820,7 @@
     comparison++;
     $('pairReport').textContent='';
     const days=$('pairedDays'),valid=days.value!==''&&Number.isInteger(+days.value)&&+days.value>=0&&+days.value<=+days.max;
-    $('pairedDate').textContent=valid?'Comparar al '+sim.label(branch.day+Number(days.value))+' · máximo '+days.max+' días':
+    $('pairedDate').textContent=valid?'Comparar al '+sim.label(branch.day+Number(days.value))+' · máximo '+days.max+(days.max==='1'?' día':' días'):
       'Ingresá entre 0 y '+days.max+' días enteros.';
     $('runPairs').disabled=!valid||blocked;
   }
@@ -868,6 +936,7 @@
       'Cargar o importar reemplaza el autoguardado principal. Las copias y las ramas se conservan.':'Almacenamiento local no disponible. Exportá antes de cerrar.';
     $('branches').hidden=!db||gov.restricted(world);
     if(gov.restricted(world))$('current').textContent+=' · Campaña estricta. Las ramas se habilitan al finalizar.';
+    trialSetup();
     if(!$('branches').hidden)decisionPicker();
     $('sibling').hidden=!branch;
     $('manual').disabled=!db||blocked||!!branch;

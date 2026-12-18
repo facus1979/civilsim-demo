@@ -182,9 +182,9 @@ progress::-webkit-progress-value{border-radius:8px;background:var(--mint)}
 
 #strictField input{display:inline;width:auto;accent-color:var(--mint);cursor:pointer}
 #strictField span{display:block;font-size:13px;color:var(--dim);margin-top:4px}
-#rewind,#pairedPanel{margin:14px 0;border-block:1px solid var(--edge);padding:12px 0}
-#rewind summary,#pairedPanel summary{cursor:pointer;color:var(--mint)}
+#trialPanel,#rewind,#pairedPanel{margin:14px 0;border-block:1px solid var(--edge);padding:12px 0}
+#trialPanel summary,#rewind summary,#pairedPanel summary{cursor:pointer;color:var(--mint)}
 #rewind select,#pairedPanel select{max-width:100%}
-#pairReport{white-space:pre-line;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#trialLog,#pairReport{white-space:pre-line;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #branches button{margin-block:4px;overflow-wrap:anywhere}
 #branchList p{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

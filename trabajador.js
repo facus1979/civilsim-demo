@@ -1,13 +1,14 @@
 'use strict';
-importScripts('costas.js','comercio.js?v=4c','sociedad.js?v=4c','motor.js?v=4c','gobierno.js?v=4c','actores.js?v=4c','credito.js?v=4c','expediente.js?v=4c','laboratorio.js?v=4c','acuerdos.js?v=4c','instituciones.js?v=4c','cuotas.js?v=4c','historia.js?v=4c','plaza.js?v=4c');
-let world;
+importScripts('costas.js','comercio.js?v=4d','sociedad.js?v=4d','motor.js?v=4d','gobierno.js?v=4d','actores.js?v=4d','credito.js?v=4d','expediente.js?v=4d','laboratorio.js?v=4d','acuerdos.js?v=4d','instituciones.js?v=4d','cuotas.js?v=4d','historia.js?v=4d','plaza.js?v=4d');
+let world,trial=false;
 onmessage=({data})=>{
   try {
     if(data.paired){postMessage({result:Laboratorio.paired(data.paired,coasts)});return}
     if(data.experiment){postMessage({result:Laboratorio.run(data,coasts)});return}
-    if(data.before!==undefined){postMessage(Gobierno.beforeDecision(data.history,coasts,data.before));return}
-    if(data.history){postMessage(Gobierno.replay(data.history,coasts,data.day));return}
+    if(data.before!==undefined){postMessage(Gobierno.beforeDecision(data.history,coasts,data.before,data.trial));return}
+    if(data.history){postMessage(Gobierno.replay(data.history,coasts,data.day,data.trial));return}
     if(data.start){
+      trial=!!(data.trial&&data.point&&!data.verify);
       if(data.point)world=Laboratorio.restore(data.point,coasts,data.verify);
       else {
         world=CivilSim.create(data.seed,coasts,data.large,data.stress);
@@ -17,7 +18,7 @@ onmessage=({data})=>{
       }
       postMessage(world);
     }else{
-      if(data.action)Gobierno.command(world,data.action);
+      if(data.action)Gobierno.command(world,data.action,trial);
       else if(data.years){
         for(let i=0;i<data.years&&!world.game?.pending;i++)CivilSim.step(world,'year');
       }else CivilSim.step(world,data.unit);
