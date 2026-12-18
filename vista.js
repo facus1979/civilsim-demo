@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=4a';
+  const lab=Laboratorio,workerURL='trabajador.js?v=4c';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   let slot='auto',branch,changing=false;
   const fmt=n=>n.toLocaleString('es-AR');
@@ -451,7 +451,7 @@
       try{
         if(options.point)return ready(lab.restore(options.point,coasts));
         const state=sim.create(options.seed,coasts,options.large,options.stress);
-        if(options.mode)gov.start(state,options.mode,options.actor);
+        if(options.mode)gov.start(state,options.mode,options.actor,undefined,options.strict);
         Historia.configure(state,options.scenario);
         state.anchor=options.anchor;
         ready(sim.advance(state,options.day));
@@ -526,6 +526,7 @@
   }
   function choose(){
     const mode=$('mode').value;
+    $('strictField').hidden=mode!=='campaign';
     $('modeDescription').textContent=mode==='campaign'?'Una civilización, información local y continuidad al cambiar de gobernante.':mode==='sandbox'?'Cambiá de sociedad entre turnos y alterná información local o completa.':'Observá el mundo sin intervenir.';
     $('societyField').hidden=$('preview').hidden=!mode;
     if(!mode)return;
@@ -541,7 +542,7 @@
   function setup(mode){
     if(branch)return;
     pause();$('seed').value=world.seed;$('size').value=world.large?'large':'base';
-    $('climate').value=world.stress?'dry':'base';$('mode').value=mode;
+    $('climate').value=world.stress?'dry':'base';$('mode').value=mode;$('strict').checked=false;
     $('scenario').value=world.era?.scenario??'world';
     choose();scene();
     if(mode&&$('scenario').value==='world'){$('society').value=candidates.groups.some(g=>g.id===selected)?selected:candidates.focus;preview()}
@@ -554,7 +555,7 @@
   $('restart').onsubmit=e=>{
     e.preventDefault();choose();$('setup').close();
     const mode=$('mode').value,actor=mode?+$('society').value:undefined;
-    start({scenario:$('scenario').value,seed:+$('seed').value,large:$('size').value==='large',stress:$('climate').value==='dry',day:0,mode,actor,selected:actor});
+    start({scenario:$('scenario').value,seed:+$('seed').value,large:$('size').value==='large',stress:$('climate').value==='dry',day:0,mode,actor,strict:mode==='campaign'&&$('strict').checked,selected:actor});
   };
   $('about').onclick=()=>{pause();$('help').showModal()};
   for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
@@ -564,7 +565,9 @@
   // Las consultas históricas y comparaciones usan otro mundo, sin escribir en la partida.
   function independent(options){
     if(!window.Worker||location.protocol==='file:'){
+      if(options.before!==undefined)return Promise.resolve(gov.beforeDecision(options.history,coasts,options.before));
       if(options.history)return Promise.resolve(gov.replay(options.history,coasts,options.day));
+      if(options.paired)return Promise.resolve(lab.paired(options.paired,coasts));
       if(options.experiment)return Promise.resolve(lab.run(options,coasts));
       if(options.point)return Promise.resolve(lab.restore(options.point,coasts,true));
       const state=sim.create(options.seed,coasts,options.large,options.stress);
@@ -662,7 +665,51 @@
   };
   const describe=point=>(point.world.game?.mode==='campaign'?'Campaña · ':point.world.game?'Sandbox · ':'Observador · ')+sim.label(point.world.day)+' · Semilla '+point.world.seed+
     (point.world.large?' · Ampliada':' · Base')+(point.world.stress?' · Sequía':'');
+  const decisionNames={
+    levy:'Recaudar',stopTax:'Suspender cobro',reserve:'Reserva de alimentos',cabinet:'Cambiar gabinete',
+    delegate:'Delegar',audit:'Auditar',canal:'Construir canal',school:'Taller',care:'Atención comunitaria',
+    coin:'Mercado monetario',subsidy:'Subsidio',offer:'Oferta comercial',priority:'Prioridad del mandato',
+    choose:'Sucesión',continue:'Retomar gobierno',reply:'Responder oferta',ratify:'Ratificar acuerdo',
+    petition:'Pedir revisión',file:'Abrir Siracusa',probe:'Investigar en Siracusa',upgrade:'Activar instituciones',
+    era:'Activar escenario',vision:'Cambiar información',switch:'Cambiar sociedad',
+    emergency:'Delegar por emergencia',insistReserve:'Retener el poder',reviewReserve:'Impugnar la orden',
+    reformReserve:'Reformar la reserva',institutions:'Activar consejo',explore:'Explorar',sail:'Navegación',
+    acceptQuota:'Aceptar cupos',rejectQuota:'Rechazar cupos',protocol:'Protocolo de cupos',reciprocity:'Reciprocidad',
+    treaty:'Proponer tratado',inquire:'Consultar',publish:'Publicar',oath:'Juramento',teach:'Transmitir práctica',
+    archive:'Archivar',interpret:'Interpretar tradición',combine:'Combinar tradiciones',authority:'Autoridad local',
+    pauseOffice:'Suspender oficina',rush:'Acelerar obra',stay:'Suspender giro',vote:'Pedir votación',
+    insist:'Insistir con el giro',inspect:'Inspeccionar',ratifyBridge:'Ratificar obra',returnFunds:'Reclamar fondos',
+    bank:'Abrir banco',bond:'Emitir deuda',collect:'Cobrar',withdraw:'Retirar fondos',repay:'Pagar deuda',
+    exempt:'Eximir',profitTax:'Gravar ganancias',loss:'Reconocer pérdida',charter:'Carta',
+    prices:'Cambiar precios',workout:'Reestructurar',capital:'Aportar capital',liquidity:'Prestar al banco',
+    issue:'Emitir',renew:'Renovar crédito',quote:'Cotizar',buy:'Comprar',direct:'Giro directo',export:'Exportar'
+  };
+  function orderTitle(a){
+    if(a.type==='resolveFile')return 'Siracusa · '+Expediente.choices[a.value];
+    const title=decisionNames[a.type.replace(/^region\./,'')]??'Decisión de gobierno';
+    return a.type==='reserve'?title+' · '+a.value+' días':title;
+  }
+  function decisionPicker(){
+    const days=new Map();
+    for(const a of world.game?.actions??[]){
+      if(!gov.recoverable(a))continue;
+      if(!days.has(a.day))days.set(a.day,[]);
+      days.get(a.day).push(a);
+    }
+    $('rewind').open=false;
+    $('rewind').hidden=!days.size;
+    $('noOrders').hidden=!!days.size||!world.game;
+    const date=$('decisionDate'),order=$('decisionOrder');
+    date.replaceChildren(...Array.from(days.keys()).reverse().map(d=>new Option(sim.label(d),d)));
+    date.onchange=()=>{
+      const choices=days.get(+date.value)??[];
+      order.replaceChildren(...choices.map((a,i)=>new Option((i+1)+' · '+orderTitle(a),a.sequence)));
+      $('forkBefore').disabled=!choices.length||blocked;
+    };
+    date.onchange();
+  }
   function enterSlot(id,item,point){
+    if(item.branch&&gov.restricted(world))return;
     slot=id;branch=item.branch;revision=item.revision;
     $('saves').textContent=branch?'Partidas · Rama':'Partidas';
     $('branchName').value='';
@@ -670,22 +717,95 @@
     start({point,selected:point.selected},false,branch?'Rama · '+branch.name:'Partida principal');
   }
   async function createBranch(sibling,source){
-    if(blocked||!db||busy||changing)return;
+    if(blocked||!db||busy||changing||gov.restricted(world))return;
     changing=true;
     $('library').inert=true;
     try{
       await saving;
       if(blocked)return;
       const parent=source?.id??(sibling?branch.parent:slot);
-      const origin=source?.raw??(sibling?branch.origin:await packed());
+      if(!$('branchName').value.trim())throw Error('Elegí un nombre para la rama.');
+      let origin=source?.raw;
+      if(source?.before!==undefined){
+        const before=source.before,action=world.game?.actions[before];
+        if(!action||action.day!==source.day)throw Error('Elegí una orden de la fecha seleccionada.');
+        $('notice').textContent='Reconstruyendo la partida anterior a la orden…';
+        const {mode,origin:initial,modern,strict,ended,actions}=world.game;
+        const history={...profile(),day:world.day,game:{mode,origin:initial,modern,strict,ended,actions:actions.slice(0,before+1)}};
+        const past=await independent({history,before});
+        origin=await lab.pack(lab.checkpoint(past,past.game.active));
+      }
+      origin??=sibling?branch.origin:await packed();
       const copy=await lab.fork(db,parent,$('branchName').value,origin);
       enterSlot(copy.id,copy,copy.point);
     }catch(err){$('notice').textContent=err.message}
     finally{changing=false;$('library').inert=false}
   }
+  $('forkBefore').onclick=()=>createBranch(false,{before:+$('decisionOrder').value,day:+$('decisionDate').value});
   $('fork').onclick=()=>createBranch(false);
   $('sibling').onclick=()=>createBranch(true);
   $('library').oncancel=e=>{if(changing)e.preventDefault()};
+  const indicators={people:'Habitantes',goods:'Bienes',stock:'Raciones',support:'Apoyo en puntos',treasury:'Tesoro'};
+  const peers=new Map();
+  let comparison=0;
+  function resetReport(){
+    comparison++;
+    $('pairReport').textContent='';
+    const days=$('pairedDays'),valid=days.value!==''&&Number.isInteger(+days.value)&&+days.value>=0&&+days.value<=+days.max;
+    $('pairedDate').textContent=valid?'Comparar al '+sim.label(branch.day+Number(days.value))+' · máximo '+days.max+' días':
+      'Ingresá entre 0 y '+days.max+' días enteros.';
+    $('runPairs').disabled=!valid||blocked;
+  }
+  $('pairedDays').oninput=$('pairedIndicator').onchange=$('pairedCount').onchange=resetReport;
+  $('pairedPeer').onchange=()=>{
+    const other=peers.get($('pairedPeer').value);
+    if(!other)return;
+    const days=$('pairedDays');
+    days.value=days.max=String(Math.min(world.day,other.day)-branch.day);
+    resetReport();
+  };
+  function pairPicker(){
+    const box=$('pairedPanel');box.hidden=!peers.size;box.open=false;
+    if(box.hidden)return;
+    $('pairedPeer').replaceChildren(...Array.from(peers,([id,p])=>new Option(p.name+' · '+sim.label(p.day),id)));
+    const keys=world.game?Object.keys(indicators):['people','goods'];
+    $('pairedIndicator').replaceChildren(...keys.map(k=>new Option(indicators[k],k)));
+    $('pairedPeer').onchange();
+  }
+  function pairReport(result,name){
+    const {n,mean,deviation,samples,indicator,target}=result;
+    const status={ok:'presente',lost:'sin continuidad local',unavailable:'orden o control incompatible'};
+    const lines=[indicators[indicator]+' al '+sim.label(target),'Diferencia = rama actual menos '+name];
+    for(const p of samples){
+      const values=p.delta===undefined?status[p.left]+' / '+status[p.right]:
+        fmt(p.current)+' − '+fmt(p.other)+' = '+fmt(p.delta);
+      lines.push('Semilla '+p.seed+' · '+values);
+    }
+    lines.push('Pares comparables '+n+' de '+samples.length);
+    if(n)lines.push('Diferencia media '+fmt(mean));
+    if(n>1)lines.push('Desvío estándar '+fmt(deviation));
+    if(n<samples.length)lines.push('Los pares sin datos comparables se excluyen del cálculo.');
+    lines.push('Resultados del modelo para estas órdenes. Otras decisiones pueden cambiar el resultado.');
+    return lines.join('\n');
+  }
+  $('runPairs').onclick=async()=>{
+    if(blocked||!branch||!$('library').open||$('runPairs').disabled)return;
+    const request=++comparison,peer=$('pairedPeer').value;
+    const days=$('pairedDays').value,metric=$('pairedIndicator').value,count=+$('pairedCount').value;
+    const current={branch,world},valid=()=>request===comparison&&$('library').open&&world===current.world;
+    $('runPairs').disabled=true;$('pairReport').textContent='Reproduciendo alternativas…';
+    try{
+      const item=await lab.read(db,peer);
+      if(!valid())return;
+      if(item.revision!==peers.get(peer).revision)throw Error('La otra rama cambió. Volvé a abrir Partidas.');
+      const point=await lab.unpack(item.raw);
+      const paired=await lab.pairedInput(current,{branch:item.branch,world:point.world},Number(days),metric,count);
+      if(!valid())return;
+      const result=await independent({paired});
+      if(valid())$('pairReport').textContent=pairReport(result,item.branch.name);
+    }catch(err){if(valid())$('pairReport').textContent=err.message}
+    finally{if(valid())$('runPairs').disabled=false}
+  };
   function branchRow(id,item,point,b){
     const other=item.branch;
     b.textContent=other?other.name+' · desde '+sim.label(other.day)+' → '+sim.label(point.world.day):
@@ -695,12 +815,20 @@
     if(!branch||!other)return;
     const result=lab.compareBranches({branch,world},{branch:other,world:point.world});
     if(!result)return;
+    peers.set(id,{name:other.name,day:point.world.day,revision:item.revision});
     const p=document.createElement('p');
     const pair=k=>fmt(result.current[k])+' / '+fmt(result.other[k]);
     p.textContent=result.reason||result.scope+' · actual / '+other.name+' · habitantes '+pair('people')+' · bienes '+pair('goods');
+    if(result.siracusa){
+      const {current,other}=result.siracusa;
+      p.textContent+=' · Siracusa · toneladas incumplidas '+current.breach+' / '+other.breach+
+        ' · documentos recibidos '+current.documents+' / '+other.documents+
+        ' · jornadas del escribiente '+current.work+' / '+other.work;
+    }
     $('branchList').append(p);
   }
   async function slots(){
+    comparison++;peers.clear();$('pairedPanel').hidden=true;
     $('slots').replaceChildren();
     $('branchList').replaceChildren();
     if(!db)return;
@@ -709,6 +837,7 @@
       req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
     });
     for(const id of keys.reverse()){
+      if(gov.restricted(world)&&id.startsWith('rama-'))continue;
       if(branch&&(id===slot||id.startsWith('copia-')))continue;
       const item=await lab.read(db,id);
       const raw=id==='auto'&&!branch?item.previous:item.raw;
@@ -721,6 +850,7 @@
         }
         b.textContent=(id==='auto'?'Anterior · ':'Cargar · ')+describe(point);
         b.onclick=()=>{$('library').close();start({point,selected:point.selected})};
+        if(gov.restricted(world)||gov.restricted(point.world)){$('slots').append(b);continue}
         const fork=document.createElement('button');
         fork.textContent='Crear rama desde '+(id==='auto'?'el punto anterior':'esta copia');
         fork.onclick=()=>createBranch(false,{id,raw});fork.disabled=blocked;
@@ -728,6 +858,7 @@
       }catch{b.disabled=true;b.textContent='Copia dañada · se conservó el original'}
       $('slots').append(b);
     }
+    pairPicker();
   }
   $('saves').onclick=async()=>{
     pause();
@@ -735,7 +866,9 @@
     $('notice').textContent=blocked?'Solo lectura. Recargá antes de continuar.':branch?
       'Para iniciar o importar una partida, volvé a la principal. Las ramas no se fusionan.':db?
       'Cargar o importar reemplaza el autoguardado principal. Las copias y las ramas se conservan.':'Almacenamiento local no disponible. Exportá antes de cerrar.';
-    $('branches').hidden=!db;
+    $('branches').hidden=!db||gov.restricted(world);
+    if(gov.restricted(world))$('current').textContent+=' · Campaña estricta. Las ramas se habilitan al finalizar.';
+    if(!$('branches').hidden)decisionPicker();
     $('sibling').hidden=!branch;
     $('manual').disabled=!db||blocked||!!branch;
     $('export').disabled=!!branch;

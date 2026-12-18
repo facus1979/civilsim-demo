@@ -179,3 +179,12 @@ progress::-webkit-progress-value{border-radius:8px;background:var(--mint)}
 #contrast{padding:8px 10px;border:1px solid var(--edge);border-radius:8px;margin:10px 0}
 #contrast summary,#contrast a{color:var(--mint);font-size:13px}
 #contrast a{display:inline-block;padding:4px 0;overflow-wrap:anywhere}
+
+#strictField input{display:inline;width:auto;accent-color:var(--mint);cursor:pointer}
+#strictField span{display:block;font-size:13px;color:var(--dim);margin-top:4px}
+#rewind,#pairedPanel{margin:14px 0;border-block:1px solid var(--edge);padding:12px 0}
+#rewind summary,#pairedPanel summary{cursor:pointer;color:var(--mint)}
+#rewind select,#pairedPanel select{max-width:100%}
+#pairReport{white-space:pre-line;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#branches button{margin-block:4px;overflow-wrap:anywhere}
+#branchList p{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

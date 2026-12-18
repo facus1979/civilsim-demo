@@ -5,26 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#081820">
   <title>CivilSim · Gobierno y civilizaciones</title>
-  <link rel="stylesheet" href="estilos.css?v=4a">
+  <link rel="stylesheet" href="estilos.css?v=4c">
   <script defer src="costas.js"></script>
-  <script defer src="comercio.js?v=4a"></script>
-  <script defer src="sociedad.js?v=4a"></script>
-  <script defer src="motor.js?v=4a"></script>
-  <script defer src="gobierno.js?v=4a"></script>
-  <script defer src="laboratorio.js?v=4a"></script>
-  <script defer src="credito.js?v=4a"></script>
-  <script defer src="actores.js?v=4a"></script>
-  <script defer src="expediente.js?v=4a"></script>
-  <script defer src="lenguaje.js?v=4a"></script>
-  <script defer src="negociar.js?v=4a"></script>
-  <script defer src="acuerdos.js?v=4a"></script>
-  <script defer src="instituciones.js?v=4a"></script>
-  <script defer src="cuotas.js?v=4a"></script>
-  <script defer src="historia.js?v=4a"></script>
-  <script defer src="plaza.js?v=4a"></script>
-  <script defer src="regiones.js?v=4a"></script>
-  <script defer src="panel.js?v=4a"></script>
-  <script defer src="vista.js?v=4a"></script>
+  <script defer src="comercio.js?v=4c"></script>
+  <script defer src="sociedad.js?v=4c"></script>
+  <script defer src="motor.js?v=4c"></script>
+  <script defer src="gobierno.js?v=4c"></script>
+  <script defer src="laboratorio.js?v=4c"></script>
+  <script defer src="credito.js?v=4c"></script>
+  <script defer src="actores.js?v=4c"></script>
+  <script defer src="expediente.js?v=4c"></script>
+  <script defer src="lenguaje.js?v=4c"></script>
+  <script defer src="negociar.js?v=4c"></script>
+  <script defer src="acuerdos.js?v=4c"></script>
+  <script defer src="instituciones.js?v=4c"></script>
+  <script defer src="cuotas.js?v=4c"></script>
+  <script defer src="historia.js?v=4c"></script>
+  <script defer src="plaza.js?v=4c"></script>
+  <script defer src="regiones.js?v=4c"></script>
+  <script defer src="panel.js?v=4c"></script>
+  <script defer src="vista.js?v=4c"></script>
 </head>
 <body>
 <header>
@@ -120,6 +120,27 @@
     <label>Nombre de la nueva rama<input id="branchName" maxlength="40" placeholder="Por ejemplo, delegar por diez días"></label>
     <button id="fork" class="accent">Crear desde ahora</button>
     <button id="sibling">Crear desde el mismo origen</button>
+    <details id="rewind">
+      <summary>Volver a una decisión anterior</summary>
+      <label>Fecha de la decisión<select id="decisionDate"></select></label>
+      <label>Orden que querés cambiar<select id="decisionOrder"></select></label>
+      <p>Conservás las órdenes anteriores del mismo día. Elegí un nombre arriba para probar otra decisión.</p>
+      <button id="forkBefore">Crear rama antes de esta orden</button>
+    </details>
+    <p id="noOrders" class="note">Todavía no hay órdenes de gobierno para revisar.</p>
+    <details id="pairedPanel" hidden>
+      <summary>Comparar alternativas</summary>
+      <label>Comparar la rama actual con<select id="pairedPeer"></select></label>
+      <label>Indicador<select id="pairedIndicator"></select></label>
+      <label>Días desde el origen<input id="pairedDays" type="number" min="0" step="1" required></label>
+      <p id="pairedDate" class="note"></p>
+      <label>Pares de semillas<select id="pairedCount">
+        <option value="1">Solo la original</option><option value="4">4 pares</option><option value="8">8 pares</option>
+      </select></label>
+      <p>Se repiten las órdenes registradas hasta la fecha elegida. Cada par parte del mismo mundo y comparte la semilla para los sorteos siguientes.</p>
+      <button id="runPairs" class="accent">Calcular diferencias</button>
+      <p id="pairReport" role="status"></p>
+    </details>
     <div id="branchList"></div>
   </section>
   <div id="slots"></div>
@@ -150,6 +171,9 @@
     </details>
     <label>Modo de juego<select id="mode"><option value="campaign">Campaña</option><option value="sandbox">Sandbox</option><option value="">Observador mundial</option></select></label>
     <p class="note" id="modeDescription"></p>
+    <label id="strictField"><input type="checkbox" id="strict"> Campaña estricta
+      <span>Bloquea las ramas experimentales hasta el final de la campaña. Se conserva al guardar y cargar.</span>
+    </label>
     <label id="societyField">Sociedad inicial<select id="society"></select></label>
     <p id="preview"></p>
     <label>Semilla <input id="seed" type="number" min="0" max="4294967295" required></label>

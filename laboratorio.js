@@ -115,7 +115,7 @@ globalThis.Laboratorio=(()=>{
     const {mode,origin,actions,modern}=w.game;
     // El intercambio de archivos lleva las órdenes, sin exponer depósitos ni informes ajenos.
     const fingerprint=await checksum(JSON.stringify(point.world));
-    return pack({...point,world:{seed,day,stress,large,anchor,game:{mode,origin,actions,modern}},fingerprint});
+    return pack({...point,world:{seed,day,stress,large,anchor,game:{mode,origin,actions,modern,...(w.game.strict?{strict:true}:{})}},fingerprint});
   }
   async function unpack(raw){
     const data=JSON.parse(raw);
@@ -183,6 +183,7 @@ globalThis.Laboratorio=(()=>{
     name=name.trim();
     if(!name||name.length>40)throw Error('Elegí un nombre de hasta 40 caracteres.');
     const point=await unpack(origin);
+    if(point.world.game&&Gobierno.restricted(point.world))throw Error('La campaña estricta sigue activa.');
     const id='rama-'+crypto.randomUUID();
     const branch={parent,name,origin,day:point.world.day};
     const revision=await write(db,id,0,origin,branch);
@@ -191,6 +192,7 @@ globalThis.Laboratorio=(()=>{
   function compareBranches(a,b){
     if(!a.branch||!b.branch||a.branch.origin!==b.branch.origin)return null;
     const x=a.world,y=b.world;
+    if((x.game&&Gobierno.restricted(x))||(y.game&&Gobierno.restricted(y)))return null;
     if(x.day!==y.day)return {reason:'Para comparar, avanzá hasta la misma fecha.'};
     if(!x.game&&!y.game){
       const totals=w=>{const {people,goods}=metrics(w);return {people,goods}};
@@ -203,7 +205,82 @@ globalThis.Laboratorio=(()=>{
       return g?.people?{people:g.people,goods:g.econ.goods}:null;
     };
     const current=local(x),other=local(y);
-    return current&&other?{scope:'Sociedad propia',current,other}:{reason:'Sociedad sin población.'};
+    if(!current||!other)return {reason:'Sociedad sin población.'};
+    const result={scope:'Sociedad propia',current,other};
+    const file=w=>Gobierno.home(w).civic?.file;
+    const left=file(x),right=file(y);
+    if(left&&right&&left.start===right.start&&x.day>=left.start+5){
+      const outcome=(f,day)=>{
+        const v=Expediente.view(f,day);
+        return {breach:v.breach,documents:v.docs.length,work:f.work};
+      };
+      result.siracusa={current:outcome(left,x.day),other:outcome(right,y.day)};
+    }
+    return result;
+  }
+  // Comparación de sólo lectura. Conserva la geografía, el estado y las órdenes previas al corte.
+  async function pairedInput(a,b,days,indicator,count){
+    if(!a.branch||!b.branch||a.branch.origin!==b.branch.origin)throw Error('Elegí dos ramas del mismo origen.');
+    const {world:base}=await unpack(a.branch.origin);
+    if(Gobierno.restricted(base)||Gobierno.restricted(a.world)||Gobierno.restricted(b.world))
+      throw Error('La campaña estricta sigue activa.');
+    const target=base.day+days;
+    if(!Number.isSafeInteger(days)||days<0||target>Math.min(a.world.day,b.world.day))
+      throw Error('Elegí una fecha alcanzada por las dos ramas.');
+    if(![1,4,8].includes(count)||!(base.game?['people','goods','stock','support','treasury']:['people','goods']).includes(indicator))
+      throw Error('Revisá el indicador y la cantidad de pares.');
+    const prior=base.game?.actions??[];
+    const plans=[a,b].map(({world:w})=>{
+      const actions=w.game?.actions??[];
+      if(w.seed!==base.seed||w.large!==base.large||w.stress!==base.stress||w.game?.mode!==base.game?.mode||
+        w.game?.origin!==base.game?.origin||JSON.stringify(actions.slice(0,prior.length))!==JSON.stringify(prior))
+        throw Error('El historial no coincide con el origen guardado.');
+      return actions.slice(prior.length).filter(o=>o.day<=target);
+    });
+    return {base,plans,target,indicator,count};
+  }
+  function paired({base,plans,target,indicator,count},coasts){
+    const cells=CivilSim.create(base.seed,coasts,base.large,base.stress).cells;
+    function measure(plan,seed){
+      const w={...structuredClone(base),cells,seed};
+      const gone=()=>w.game&&(w.game.ended||!Gobierno.home(w)?.people);
+      for(const order of plan){
+        CivilSim.advance(w,order.day);
+        if(gone()&&order.type!=='choose')return {status:'lost'};
+        if(w.day!==order.day||w.game.active!==order.actor)return {status:'unavailable'};
+        try{Gobierno.command(w,order)}
+        catch(error){
+          // En la semilla de referencia un fallo al reproducir es un error, no una muestra descartable.
+          if(seed===base.seed)throw error;
+          return {status:'unavailable'};
+        }
+      }
+      CivilSim.advance(w,target);
+      const errors=audit(w);
+      if(errors.length)throw Error(errors.join(' · '));
+      if(!w.game)return {status:'ok',value:metrics(w)[indicator]};
+      if(gone())return {status:'lost'};
+      if(w.day!==target||w.game.active!==base.game.active)return {status:'unavailable'};
+      const g=Gobierno.home(w);
+      const value={people:g.people,goods:g.econ.goods,stock:g.stock,support:g.civic.support,treasury:g.civic.treasury}[indicator];
+      if(!Number.isFinite(value))throw Error('Indicador sin dato.');
+      return {status:'ok',value};
+    }
+    const samples=[];
+    for(let i=0;i<count;i++){
+      // Las semillas alternativas sólo afectan los sorteos posteriores al punto común.
+      const seed=(base.seed+i)>>>0;
+      const [a,b]=plans.map(plan=>measure(plan,seed));
+      const pair={seed,left:a.status,right:b.status};
+      if(a.status==='ok'&&b.status==='ok'){
+        pair.current=a.value;pair.other=b.value;pair.delta=a.value-b.value;
+      }
+      samples.push(pair);
+    }
+    const deltas=samples.filter(p=>p.delta!==undefined).map(p=>p.delta);
+    const n=deltas.length,mean=n?deltas.reduce((x,y)=>x+y,0)/n:null;
+    const deviation=n>1?Math.sqrt(deltas.reduce((s,x)=>s+(x-mean)**2,0)/n):null;
+    return {target,indicator,samples,n,mean,deviation};
   }
   function write(db,id,revision,raw,branch){
     return new Promise((resolve,reject)=>{
@@ -226,5 +303,5 @@ globalThis.Laboratorio=(()=>{
       throw Error('Las órdenes no reproducen el estado exportado');
     return copy;
   }
-  return {fork,compareBranches,audit,metrics,run,state,checkpoint,pack,unpack,restore,database,read,write,portable,verifyCopy};
+  return {fork,compareBranches,pairedInput,paired,audit,metrics,run,state,checkpoint,pack,unpack,restore,database,read,write,portable,verifyCopy};
 })();

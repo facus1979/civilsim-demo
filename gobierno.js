@@ -46,10 +46,11 @@ globalThis.Gobierno=(()=>{
       exchanged:g.econ.bought+g.econ.sold-t.trade});
     note(w,g,t.leader+' dejó el cargo. Cumplimiento al vencimiento '+t.result.total+' %, apoyo '+c.support+' %.','Balance');
   }
-  function start(w,mode,id,modern=!!globalThis.Actores){
+  function start(w,mode,id,modern=!!globalThis.Actores,strict=false){
     requireThat(!w.game&&w.day===0&&['campaign','sandbox'].includes(mode),'Inicio no válido');
     const g=find(w,id);requireThat(g?.people,'Elegí una sociedad inicial');
     w.game={mode,origin:id,active:id,omni:mode==='sandbox',actions:[],pending:null,ended:false,lastSwap:-1};
+    if(strict&&mode==='campaign')w.game.strict=true;
     if(modern){w.game.modern=true;Actores.activate(w)}
     install(w,g);
     note(w,g,'Asumiste en '+g.name+'. El mandato de '+g.politics.leader+' queda abierto.');
@@ -395,7 +396,7 @@ globalThis.Gobierno=(()=>{
   function replay(source,coasts,until=source.day){
     const w=CivilSim.create(source.seed,coasts,source.large,source.stress);
     if(source.game){
-      start(w,source.game.mode,source.game.origin,!!source.game.modern);
+      start(w,source.game.mode,source.game.origin,!!source.game.modern,source.game.strict);
       for(const action of source.game.actions){
         if(action.day>until)break;
         CivilSim.advance(w,action.day);command(w,action);
@@ -406,6 +407,24 @@ globalThis.Gobierno=(()=>{
     if(until===source.day)w.anchor=source.anchor;
     return w;
   }
-  return {start,command,replay,limited,home,find,days,available,offices,areas,goals,
+  const restricted=w=>!!(w.game?.strict&&!w.game.ended);
+  function recoverable(action){
+    // El inicio de escenario no es una decisión de gobierno.
+    return !(action.type==='era'&&action.sequence===0&&action.day===0);
+  }
+  function beforeDecision(source,coasts,index){
+    requireThat(!restricted(source),'La campaña estricta sigue activa.');
+    const game=source.game,action=game?.actions[index];
+    requireThat(Number.isInteger(index)&&index>=0&&action?.sequence===index&&recoverable(action)&&
+      Number.isInteger(action.day)&&action.day>=0&&action.day<=source.day,'Decisión no recuperable.');
+    // Solo la trayectoria anterior. El ancla de calendario del presente no pertenece al pasado.
+    const {seed,large,stress}=source;
+    const {mode,origin,modern}=game;
+    const w=replay({seed,large,stress,day:action.day,game:{mode,origin,modern,actions:game.actions.slice(0,index)}},coasts);
+    requireThat(!w.game.ended&&w.game.active===action.actor&&w.game.actions.length===index,
+      'La decisión ya no coincide con el registro.');
+    return w;
+  }
+  return {start,command,replay,restricted,recoverable,beforeDecision,limited,home,find,days,available,offices,areas,goals,
     market,localMarket,capacity,score,termsDue,work,effects,boundary,tick,seats,continuity};
 })();
