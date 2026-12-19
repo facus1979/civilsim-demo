@@ -422,7 +422,7 @@ globalThis.Enciclopedia=(()=>{
         const first=(item,title,index)=>{
           const key=label+' '+item;
           if(!s.reports.has(key))s.reports.set(key,add(w,g,'Transmisión',title,source+
-            (index===0?'. El aviso por sí solo no acredita dominio local.':''),[outbox.get(r)?.[index]]));
+            (index===0?' · El aviso por sí solo no acredita dominio local.':''),[outbox.get(r)?.[index]]));
           return s.reports.get(key);
         };
         const packet={};

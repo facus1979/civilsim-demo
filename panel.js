@@ -1,6 +1,10 @@
 'use strict';
 globalThis.PanelGobierno=(()=>{
   const $=id=>document.getElementById(id),gov=Gobierno;
+  // Se conserva el texto original en las huellas de campañas ya exportadas.
+  const display=text=>text?.replace('Seis hogares vendió a Fondo local','Los seis hogares vendieron al fondo local')
+    .replace('Seis hogares vendió a Inversor local','Los seis hogares vendieron al inversor local')
+    .replace('Seis hogares vendió a Inversor de','Los seis hogares vendieron al inversor de');
   const date=CivilSim.label,fmt=n=>n.toLocaleString('es-AR');
   const row=(name,v)=>'<div class="row"><span>'+name+'</span><b>'+v+'</b></div>';
   const note=text=>'<div class="note">'+text+'</div>';
@@ -126,7 +130,7 @@ globalThis.PanelGobierno=(()=>{
     const days=gov.days(g);
     $('indicators').innerHTML=[['Reserva',days+(days===1?' día':' días')],['Apoyo',c.support+' %'],['Tesoro',c.treasury],['Sesiones',Math.max(0,gov.capacity(g)-c.sessions)+' / '+gov.capacity(g)]]
       .map(([key,x])=>'<div><b>'+x+'</b>'+key+'</div>').join('');
-    $('decision').textContent=c.last;
+    $('decision').textContent=display(c.last);
     $('council').querySelector('small').textContent=w.era?'Gobierno · MVP 4':Actores.active(w)?'Gobierno · MVP 2':'Gobierno · MVP 1';
     const pending=game.pending;
     $('domains').hidden=!!pending||!!game.exile;
@@ -178,7 +182,7 @@ globalThis.PanelGobierno=(()=>{
     }
     if(!playing){if($('council').open)$('council').close();return}
     $('officeTitle').textContent=g.name+' · '+g.politics.leader;
-    $('brief').textContent=game.pending?'Decisión pendiente. El tiempo está en pausa.':g.civic.last;
+    $('brief').textContent=game.pending?'Decisión pendiente. El tiempo está en pausa.':display(g.civic.last);
     $('officeButton').textContent=game.pending?'Resolver ahora':'Tomar decisiones';
     $('officeButton').disabled=busy;
     if($('council').open)render();
@@ -199,5 +203,5 @@ globalThis.PanelGobierno=(()=>{
       locked=true;render();submit(d.do,value);
     }
   };
-  return {open,update,error:text=>{locked=false;render();$('decision').textContent=text}};
+  return {display,open,update,error:text=>{locked=false;render();$('decision').textContent=text}};
 })();

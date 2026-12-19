@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=4f';
+  const lab=Laboratorio,workerURL='trabajador.js?v=4g';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   let slot='auto',branch,changing=false;
   const fmt=n=>n.toLocaleString('es-AR');
@@ -602,7 +602,7 @@
       b.className='event';
       const head=document.createElement('strong');
       head.textContent=sim.label(event.day)+' · '+event.kind+' · '+place.name;
-      b.append(head,event.text);
+      b.append(head,panel.display(event.text));
       b.onclick=()=>{$('timeline').close();select(event.id)};
       $('events').append(b);
     }
