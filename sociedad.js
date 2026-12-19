@@ -37,6 +37,7 @@ globalThis.Sociedades=(()=>{
       terms:0,closedDays:0,leaders:[],bans:{},pact:null,failed:{},pacts:0,conflicts:0,
       stress:0,since:w.day,lastTrade:0};
     succession(w,g);
+    w.trace?.foundation(w,g,parent);
   }
   function succession(w,g) {
     const p=g.politics,rand=i=>CivilSim.random(w.seed+140+i,g.id,p.terms);
@@ -62,6 +63,7 @@ globalThis.Sociedades=(()=>{
     p.until=w.day-CivilSim.dateAt(w.day).getUTCDate()+1;
     for(let i=0;i<years;i++)p.until=CivilSim.next(p.until,'year');
     p.stress=0;
+    w.trace?.leader(w,g);
     tell(w,g,'Gobierno',p.leader+' · '+p.regime+' · '+p.block+'. Protege '+p.reserve+' días de reserva.');
   }
   function split(w,g,reason) {
@@ -100,6 +102,7 @@ globalThis.Sociedades=(()=>{
       const id=news[0]?.skill??Array.from({length:10},(_,i)=>(g.id+i+s.attempts)%10)
         .map(b=>b+10*s.skills.filter(k=>k%10===b).length).find(k=>k<limit);
       s.project={id,cycles:0,from:news[0]?.from??null,started:w.day};
+      w.trace?.project(s.project,news[0]);
     }
     const project=s.project;
     if(!project || g.adults-g.plan.workers-(g.plan.duty||0)-(g.civic?Gobierno.effects(g).busy:0)<2 || g.econ.goods-g.econ.held<1)return;
@@ -108,6 +111,7 @@ globalThis.Sociedades=(()=>{
     const success=CivilSim.random(w.seed+180,g.id,w.day)<(project.from===null?.58:.85);
     if(learn(project,true,true,success)){
       s.skills.push(project.id);
+      w.trace?.learn(w,g,project);
       if(project.from!==null)s.uptake++;
       tell(w,g,'Aprendizaje',skill(project.id)+' · prueba local aprobada.',project.from);
       s.project=null;

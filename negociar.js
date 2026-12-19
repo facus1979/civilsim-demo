@@ -88,6 +88,54 @@ globalThis.Mesa=(()=>{
         '<p>Exigí que quienes custodian el grano rindan cuentas. Las familias pueden extender la obligación a tu gobierno.</p>'+act('oath','Promover el juramento · 1 bien','',!g.civic.treasury))+
       title('Memoria institucional')+(s.office.map(m=>'<p>'+date(m.day)+' · '+m.author+' · '+m.event+'</p>').join('')||'<p>No hay antecedentes registrados.</p>');
   }
+  function investments(w,g,f){
+    const C=Capitales,d=f.bond,s=C.summary(w,g);
+    if(!s||!w.era)return '';
+    const amount=n=>n.toLocaleString('es-AR',{maximumFractionDigits:2})+' UM';
+    const name=id=>C.label(w,id);
+    const series=f.history.concat(d||[]),recent=series.at(-1);
+    let html=title('Capitales · título público')+
+      row('Titular',s.holder)+row('Saldo contractual',amount(s.balance))+
+      row('Cobros a la fecha',amount(s.paid))+
+      row('Última compraventa',s.price===null?'Sin operaciones':amount(s.price))+
+      row('Flujo internacional neto de la plaza',amount(s.flow));
+    if(d?.funded){
+      html+=row(d.arrears?'Recuperable estimado':'Precio de referencia',amount(s.value))+
+        note(d.arrears?'Se estima cobrar la caja afectada y la mitad entera del faltante. El resto sigue exigible.':
+          'El precio sube 1 UM por cada 4 de cobertura, desde 9. Los hogares aceptan desde 9 y los inversores revenden con ganancia. La venta no financia al gobierno.');
+      if(d.offer)html+=note('Título reservado · respuesta de '+name(d.offer.to)+' el '+
+        date(d.offer.sent+2*d.offer.delay)+' · precio pactado si acepta '+amount(d.offer.price)+'.');
+      else if(!d.arrears){
+        const button=(id,label,off=false)=>act('tradeBond',label+' · '+amount(s.value),id,off||!C.eligible(f,id,s.value));
+        html+=button('directa','Negociar con el inversor local')+button('fondo','Negociar con el fondo')+
+          '<p>El inversor externo decide al recibir la propuesta. La ida y la vuelta deben terminar antes del vencimiento.</p>';
+        for(const r of g.econ.routes){
+          const end=w.day+2*r.path.length;
+          html+=button(r.id,'Proponer a '+Gobierno.find(w,r.id).name+' · regreso '+date(end),
+            end>=d.due||g.politics.bans[r.id]>w.day||Historia.closed(g));
+        }
+      }
+    }
+    if(recent.proceeds6)html+=row('Cobro de cada hogar por venta',recent.proceeds6[0]+' / 6 UM ≈ '+amount(s.households/6));
+    html+=title('Carteras en custodia')+
+      '<p>Supuesto de la plaza · cada inversor abre con 12 UM propias. Dos ahorristas aportan 6 UM cada uno al fondo.</p>';
+    const accounts=['directa','fondo',...(f.capital?.accounts??[]).filter(a=>Number.isInteger(a.id)).map(a=>a.id)];
+    for(const id of accounts){
+      const a=C.portfolio(f,id);
+      html+=row(name(id),amount(a.equity)+' de patrimonio')+
+        '<p>Caja '+amount(a.cash)+' · derecho '+amount(a.face)+' · valuación '+amount(a.value)+'</p>';
+      if(id==='fondo')html+=row('Dos cuotas · valor de cada una',amount(s.units));
+    }
+    for(const x of series.slice(-5).reverse()){
+      html+='<details><summary>Movimientos del título del '+date(x.day)+'</summary>'+
+        row('Emisión · seis hogares','12 UM + 1 de interés');
+      for(const t of x.trades??[])html+=row(date(t.day)+' · '+name(t.from)+' → '+name(t.to),amount(t.price));
+      for(const r of x.responses??[])if(!r.ok)html+=row(date(r.day)+' · '+name(r.to),'Sin liquidación');
+      for(const p of x.payments)html+=row(date(p.day)+' · Tesoro → '+name(p.to??'hogares'),amount(p.cash));
+      html+='</details>';
+    }
+    return html;
+  }
   function bank(w,g){
     const c=g.civic,f=c.finance;
     if(!f)return title('Crédito y banca')+'<p>Habilitá el mercado monetario en Hacienda. La carta bancaria cuesta un bien y requiere tres apoyos. En este ensayo, los ahorristas aportan 110 UM en depósitos y los socios 10 de capital.</p>'+
@@ -107,10 +155,11 @@ globalThis.Mesa=(()=>{
         note(d.funded?'Se transfirieron 12 UM a cuatro hogares.':'La próxima rueda usará crédito en lugar del tributo.')+
         act('collect','Retener hasta 8 UM de salarios','',!d.funded||!a.workers||f.publicCash>=d.principal+d.interest)+
         act('profitTax','Gravar caja libre del molino · '+Credito.taxRoom(f)+' UM · −1 de apoyo','',!Credito.taxRoom(f))+
-        row('Acreedores · saldos de capital',d.claims.join(' / '))+
+        (d.owner!==undefined?'':row('Acreedores · saldos de capital',d.claims.join(' / ')))+
         (d.arrears?act('repay','Pagar saldo vencido','',!f.publicCash):''):
         '<p>Seis hogares pueden prestar dos UM cada uno para una transferencia anticipada. Se deben 13 al mes siguiente de la compra. La caja disponible se aplica al vencer.</p>'+
         act('bond','Solicitar 12 UM para la próxima ronda'))+
+      investments(w,g,f)+
       (f.businessTaxes||[]).slice(-4).map(x=>row(date(x.day)+' · '+x.leader,'Molino aportó '+x.amount)).join('')+
       f.history.concat(d||[]).slice(-5).flatMap(x=>x.payments).map(p=>row(date(p.day)+' · '+p.leader,'Pagó '+p.cash)).join('');
   }

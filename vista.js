@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const canvas=$('map'), ctx=canvas.getContext('2d'), sim=CivilSim;
-  const lab=Laboratorio,workerURL='trabajador.js?v=4d';
+  const lab=Laboratorio,workerURL='trabajador.js?v=4f';
   let view='base',db,revision=0,blocked=false,saving=Promise.resolve();
   let slot='auto',branch,changing=false;
   const fmt=n=>n.toLocaleString('es-AR');
@@ -387,7 +387,7 @@
       '<div class="muted">Vecinos</div><div class="neighbors">'+cell.neighbors.map(n=>'<button data-id="'+n+'">'+(n+1)+'</button>').join('')+'</div>';
     info.innerHTML=html;
     if(focused) info.querySelector(focused.dataset.id?'button[data-id="'+focused.dataset.id+'"]':'summary')?.focus({preventScroll:true});
-    $('seedLabel').textContent=(branch?'Rama · '+branch.name+' · ':'')+(world.era?'MVP 3':world.game?'Partida anterior':'Observador')+' · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
+    $('seedLabel').textContent=(branch?'Rama · '+branch.name+' · ':'')+(world.era?'MVP 4':world.game?'Partida anterior':'Observador')+' · Semilla '+world.seed+' · '+fmt(cells.length)+' territorios'+(world.stress?' · Sequía inicial':'');
     draw();
   }
   function layerView(){
@@ -568,6 +568,7 @@
   // Las consultas históricas y comparaciones usan otro mundo, sin escribir en la partida.
   function independent(options){
     if(!window.Worker||location.protocol==='file:'){
+      if(options.book)return Promise.resolve(Enciclopedia.consult(options.book,coasts,options.day,!!branch));
       if(options.before!==undefined)return Promise.resolve(gov.beforeDecision(options.history,coasts,options.before,!!branch));
       if(options.history)return Promise.resolve(gov.replay(options.history,coasts,options.day,!!branch));
       if(options.paired)return Promise.resolve(lab.paired(options.paired,coasts));
@@ -584,7 +585,7 @@
         job.terminate();
         if(data.error)reject(Error(data.error));else resolve(data.result??data);
       };
-      job.postMessage({...options,start:true,trial:!!branch&&!!options.history});
+      job.postMessage({...options,start:true,trial:!!branch&&!!(options.history||options.book)});
     });
   }
   const profile=()=>({seed:world.seed,stress:world.stress,large:world.large,scenario:world.era?.scenario});
@@ -607,21 +608,103 @@
     }
     if(!log.length)$('events').textContent='No hay hechos registrados en este corte.';
   }
+  let book,reading=false,request=0;
+  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  function bookButton(text,run){
+    const b=document.createElement('button');
+    b.textContent=text;b.className='event';b.onclick=run;
+    $('events').append(b);
+    return b;
+  }
+  function browse(offset=0){
+    if(!book)return;
+    const query=normalize($('bookQuery').value.trim()),kind=$('bookKind').value;
+    const all=!book.local&&$('scope').selectedIndex===1;
+    const rows=book.rows.filter(r=>(all||r.id===(book.local?book.active:selected))&&(!kind||r.kind===kind)&&
+      (!query||normalize([r.place,r.title,r.source,r.kind].join(' ')).includes(query)));
+    const box=$('events'),page=30;
+    box.replaceChildren();box.scrollTop=0;
+    $('stamp').textContent=sim.label(book.day)+' · '+(book.local?'Perspectiva local':'Visión completa')+' · '+
+      (rows.length?(offset+1)+'–'+Math.min(rows.length,offset+page)+' de '+fmt(rows.length)+' fichas':'Sin coincidencias');
+    const name=r=>sim.label(r.day)+' · '+r.place+' · '+r.kind;
+    function card(row,trail=[]){
+      box.replaceChildren();box.scrollTop=0;
+      const back=bookButton('← Volver a los resultados',()=>browse(offset));
+      if(trail.length)bookButton('← Ficha anterior',()=>card(trail.at(-1),trail.slice(0,-1)));
+      const head=document.createElement('h3'),body=document.createElement('p');
+      head.textContent=row.title;body.textContent=name(row)+' · '+row.source;
+      box.append(head,body);
+      for(const [title,links] of [['Fuentes y participantes',row.links.map(k=>book.byKey.get(k))],
+        ['Registros derivados',book.children.get(row.key)??[]]]){
+        if(!links.length)continue;
+        const h=document.createElement('strong');h.textContent=title;box.append(h);
+        for(const r of links)bookButton(name(r)+' · '+r.title,()=>card(r,[...trail,row]));
+      }
+      back.focus({preventScroll:true});
+    }
+    if(offset)bookButton('← Anteriores',()=>browse(offset-page));
+    for(const r of rows.slice(offset,offset+page)){
+      const b=bookButton(r.title,()=>card(r)),h=document.createElement('strong');
+      h.textContent=name(r);b.prepend(h);
+    }
+    if(offset+page<rows.length)bookButton('Siguientes →',()=>browse(offset+page));
+  }
+  function openBook(result){
+    book=result;
+    book.byKey=new Map(book.rows.map(r=>[r.key,r]));
+    book.children=new Map();
+    for(const r of book.rows)for(const key of r.links){
+      if(!book.children.has(key))book.children.set(key,[]);
+      book.children.get(key).push(r);
+    }
+    const kind=$('bookKind'),old=kind.value;
+    const types=[...new Set(book.rows.map(r=>r.kind))].sort();
+    kind.replaceChildren(new Option('Todas las fichas',''),...types.map(t=>new Option(t,t)));
+    kind.value=types.includes(old)?old:'';
+    $('scope').disabled=book.local;
+    if(book.local)$('scope').selectedIndex=0;
+    browse();
+  }
+  function clearHistory(){
+    request++;book=null;historical=null;
+    $('inspect').disabled=false;$('events').replaceChildren();
+    $('stamp').textContent='Consultar al '+sim.label(+$('past').value);
+  }
+  function modeBook(value){
+    reading=value;clearHistory();
+    $('catalog').hidden=!value;
+    $('journalMode').setAttribute('aria-pressed',String(!value));
+    $('bookMode').setAttribute('aria-pressed',String(value));
+    $('scope').disabled=!!limited();
+  }
   $('chronicle').onclick=()=>{
     pause();$('past').max=world.day;$('past').value=world.day;
-    $('scope').disabled=!!limited();
     $('scope').selectedIndex=limited()||world.groups.some(g=>g.id===selected)?0:1;
-    showHistory(world);$('timeline').showModal();
+    $('bookQuery').value='';$('bookKind').replaceChildren();
+    modeBook(false);showHistory(world);$('timeline').showModal();
   };
-  $('scope').onchange=()=>showHistory(historical);
-  $('past').oninput=()=>{$('stamp').textContent='Consultar al '+sim.label(+$('past').value);$('events').replaceChildren()};
-  $('inspect').onclick=async()=>{
-    const day=+$('past').value;
+  $('timeline').onclose=clearHistory;
+  $('scope').onchange=()=>{if(reading)browse();else if(historical)showHistory(historical)};
+  $('bookQuery').oninput=$('bookKind').onchange=()=>browse();
+  $('past').oninput=clearHistory;
+  async function consultHistory(){
+    clearHistory();
+    const day=+$('past').value,ticket=request,source={...profile(),game:world.game,day:world.day};
     $('inspect').disabled=true;$('stamp').textContent='Reconstruyendo…';
-    try{showHistory(day===world.day?world:await independent({...profile(),day,history:world.game?{...profile(),game:world.game,day:world.day}:null}))}
-    catch(err){$('stamp').textContent=err.message}
-    finally{$('inspect').disabled=false}
-  };
+    try{
+      if(reading){
+        const result=await independent({day,book:source});
+        if(ticket===request)openBook(result);
+      }else{
+        const w=day===world.day?world:await independent({...profile(),day,history:world.game?source:null});
+        if(ticket===request)showHistory(w);
+      }
+    }catch(err){if(ticket===request)$('stamp').textContent=err.message}
+    finally{if(ticket===request)$('inspect').disabled=false}
+  }
+  $('inspect').onclick=consultHistory;
+  $('bookMode').onclick=()=>{modeBook(true);return consultHistory()};
+  $('journalMode').onclick=()=>{modeBook(false);return consultHistory()};
   const metrics={contacts:'Rutas descubiertas',people:'Población',groups:'Grupos activos',created:'Fundaciones',empty:'Abandonos',polities:'Entidades políticas',
     largest:'Máximo de territorios por entidad',splits:'Separaciones',deals:'Envíos',delivered:'Raciones recibidas',lost:'Merma de transporte',
     missing:'Demanda sin cubrir',goods:'Bienes de trueque',gini:'Gini de bienes por habitante entre grupos',
@@ -746,7 +829,7 @@
     archive:'Archivar',interpret:'Interpretar tradición',combine:'Combinar tradiciones',authority:'Autoridad local',
     pauseOffice:'Suspender oficina',rush:'Acelerar obra',stay:'Suspender giro',vote:'Pedir votación',
     insist:'Insistir con el giro',inspect:'Inspeccionar',ratifyBridge:'Ratificar obra',returnFunds:'Reclamar fondos',
-    bank:'Abrir banco',bond:'Emitir deuda',collect:'Cobrar',withdraw:'Retirar fondos',repay:'Pagar deuda',
+    bank:'Abrir banco',bond:'Emitir deuda',tradeBond:'Negociar título',collect:'Cobrar',withdraw:'Retirar fondos',repay:'Pagar deuda',
     exempt:'Eximir',profitTax:'Gravar ganancias',loss:'Reconocer pérdida',charter:'Carta',
     prices:'Cambiar precios',workout:'Reestructurar',capital:'Aportar capital',liquidity:'Prestar al banco',
     issue:'Emitir',renew:'Renovar crédito',quote:'Cotizar',buy:'Comprar',direct:'Giro directo',export:'Exportar'
@@ -887,6 +970,12 @@
     const p=document.createElement('p');
     const pair=k=>fmt(result.current[k])+' / '+fmt(result.other[k]);
     p.textContent=result.reason||result.scope+' · actual / '+other.name+' · habitantes '+pair('people')+' · bienes '+pair('goods');
+    if(result.capital){
+      const {current:a,other:b}=result.capital;
+      const desk=r=>r?r.holder+' · saldo '+r.balance+' · precio '+(r.price??'sin venta')+
+        ' · cobro de hogares '+r.households+' · cuota '+fmt(r.units)+' · flujo externo '+r.flow:'Sin título';
+      p.textContent+=' · Capitales en UM · actual '+desk(a)+' / '+other.name+' '+desk(b);
+    }
     if(result.siracusa){
       const {current,other}=result.siracusa;
       p.textContent+=' · Siracusa · toneladas incumplidas '+current.breach+' / '+other.breach+

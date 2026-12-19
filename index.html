@@ -5,26 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#081820">
   <title>CivilSim · Gobierno y civilizaciones</title>
-  <link rel="stylesheet" href="estilos.css?v=4d">
+  <link rel="stylesheet" href="estilos.css?v=4f">
   <script defer src="costas.js"></script>
-  <script defer src="comercio.js?v=4d"></script>
-  <script defer src="sociedad.js?v=4d"></script>
-  <script defer src="motor.js?v=4d"></script>
-  <script defer src="gobierno.js?v=4d"></script>
-  <script defer src="laboratorio.js?v=4d"></script>
-  <script defer src="credito.js?v=4d"></script>
-  <script defer src="actores.js?v=4d"></script>
-  <script defer src="expediente.js?v=4d"></script>
-  <script defer src="lenguaje.js?v=4d"></script>
-  <script defer src="negociar.js?v=4d"></script>
-  <script defer src="acuerdos.js?v=4d"></script>
-  <script defer src="instituciones.js?v=4d"></script>
-  <script defer src="cuotas.js?v=4d"></script>
-  <script defer src="historia.js?v=4d"></script>
-  <script defer src="plaza.js?v=4d"></script>
-  <script defer src="regiones.js?v=4d"></script>
-  <script defer src="panel.js?v=4d"></script>
-  <script defer src="vista.js?v=4d"></script>
+  <script defer src="comercio.js?v=4f"></script>
+  <script defer src="sociedad.js?v=4f"></script>
+  <script defer src="motor.js?v=4f"></script>
+  <script defer src="gobierno.js?v=4f"></script>
+  <script defer src="laboratorio.js?v=4f"></script>
+  <script defer src="credito.js?v=4f"></script>
+  <script defer src="actores.js?v=4f"></script>
+  <script defer src="expediente.js?v=4f"></script>
+  <script defer src="lenguaje.js?v=4f"></script>
+  <script defer src="negociar.js?v=4f"></script>
+  <script defer src="acuerdos.js?v=4f"></script>
+  <script defer src="instituciones.js?v=4f"></script>
+  <script defer src="cuotas.js?v=4f"></script>
+  <script defer src="historia.js?v=4f"></script>
+  <script defer src="plaza.js?v=4f"></script>
+  <script defer src="regiones.js?v=4f"></script>
+  <script defer src="panel.js?v=4f"></script>
+  <script defer src="vista.js?v=4f"></script>
 </head>
 <body>
 <header>
@@ -90,12 +90,23 @@
     </section>
   </aside>
 </main>
-<footer><span id="seedLabel">CivilSim · MVP 3</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
+<footer><span id="seedLabel">CivilSim · MVP 4</span><span id="save" role="status"></span><button id="about">Cómo funciona</button></footer>
 <dialog id="timeline" class="wide">
   <small>Archivo del mundo</small><h2>Crónica</h2>
   <div class="inline"><select id="scope" aria-label="Alcance"><option>Comunidad elegida</option><option>Todo el mundo</option></select>
   <input type="range" id="past" min="0" value="0" aria-label="Día de consulta"><button id="inspect">Consultar</button></div>
-  <p id="stamp"></p><div id="events"></div>
+  <div class="inline">
+    <button id="journalMode" aria-pressed="true">Sucesos</button>
+    <button id="bookMode" aria-pressed="false">Enciclopedia histórica</button>
+  </div>
+  <div id="catalog" hidden>
+    <div class="inline">
+      <input id="bookQuery" type="search" placeholder="Buscar en el archivo" aria-label="Buscar en la enciclopedia">
+      <select id="bookKind" aria-label="Tipo de ficha"></select>
+    </div>
+    <p class="dim">Historia simulada · Las fechas corresponden al registro local. Seguí los enlaces de cada ficha para rastrear sus fuentes y su transmisión.</p>
+  </div>
+  <p id="stamp" role="status"></p><div id="events"></div>
   <div class="actions"><button data-close>Volver al mapa</button></div>
 </dialog>
 <dialog id="research" class="wide">
@@ -168,7 +179,7 @@
   <div class="actions"><button data-close>Volver al mapa</button></div>
 </dialog>
 <dialog id="council" class="wide" aria-labelledby="seat">
-  <div class="cabhead"><small>Gobierno · MVP 3</small><button data-close aria-label="Cerrar gobierno">×</button></div>
+  <div class="cabhead"><small>Gobierno · MVP 4</small><button data-close aria-label="Cerrar gobierno">×</button></div>
   <h2 id="seat"></h2>
   <div id="indicators"></div>
   <div id="decision" role="status"></div>
@@ -203,7 +214,7 @@
   </form>
 </dialog>
 <dialog id="help">
-  <small>MVP 3</small><h2>Un mundo en movimiento</h2>
+  <small>MVP 4</small><h2>Un mundo en movimiento</h2>
   <p>Para jugar, elegí un grupo en el mapa y tocá Gobernar. La campaña empieza en 3000 a. C. con información local. Sandbox permite cambiar de sociedad al avanzar el tiempo. En el observador todas las decisiones son autónomas.</p>
   <p>Para probar un primer contacto elegí Nueva simulación, Primer contacto y Campaña con la semilla 1979. Desde Explorar enviá una delegación costera. Avanzá dos meses y mirá la capa Intercambio. Disponés de tres plazas y podés negociar un reparto igualitario.</p>
   <p>En El puerto cerrado, abrí Región y compará los plazos de cada autoridad. En Monzón débil, revisá el agua y la cosecha del Indo. Las condiciones, duraciones y cifras son experimentales.</p>

@@ -189,6 +189,7 @@ globalThis.Gobierno=(()=>{
           if(!s.skills.includes(project.skill))s.skills.push(project.skill);
           if(s.project?.id===project.skill)s.project=null;
         }
+        w.trace?.work(w,g,project);
         note(w,g,'Terminó '+project.title+'. Responsable inicial · '+project.author+'.','Obra');
         c.project=null;
       }
@@ -248,12 +249,15 @@ globalThis.Gobierno=(()=>{
     for(const g of w.groups){
       const c=g.civic;if(!c)continue;
       if(c.excluded)end=Math.min(end,w.day+1);
-      for(const d of [c.envoy?.due,c.audit?.due,c.treaty?.due,c.inquiry?.due,c.file?.start+3,c.file?.start+5,c.file?.probe])if(d>w.day)end=Math.min(end,d);
+      for(const d of [c.finance?.bond?.offer?.due,c.envoy?.due,c.audit?.due,c.treaty?.due,c.inquiry?.due,c.file?.start+3,c.file?.start+5,c.file?.probe])if(d>w.day)end=Math.min(end,d);
     }
     return end;
   }
   function tick(w){
-    for(const g of w.groups)if(g.civic)orders(w,g);
+    for(const g of w.groups)if(g.civic){
+      if(g.civic.finance?.bond?.offer)Capitales.tick(w,g);
+      orders(w,g);
+    }
     continuity(w);
   }
   function measure(w,g,type,value){
@@ -420,8 +424,8 @@ globalThis.Gobierno=(()=>{
     }
     game.actions.push({day:w.day,actor:g.id,sequence:game.actions.length,type,value});
   }
-  function replay(source,coasts,until=source.day,trial=false){
-    const w=CivilSim.create(source.seed,coasts,source.large,source.stress);
+  function replay(source,coasts,until=source.day,trial=false,trace=null){
+    const w=CivilSim.create(source.seed,coasts,source.large,source.stress,trace);
     if(source.game){
       start(w,source.game.mode,source.game.origin,!!source.game.modern,source.game.strict);
       for(const action of source.game.actions){

@@ -34,7 +34,7 @@ globalThis.Laboratorio=(()=>{
       }
       if(c){
         payments-=(c.envoy?.limit??0)+(c.treaty?.held??0);
-        if(c.finance&&!Credito.audit(c.finance))errors.push('Crédito · '+g.name);
+        if(c.finance&&!Credito.audit(c.finance,g,w.day))errors.push('Crédito · '+g.name);
         const sale=c.money?.last;
         if(c.collected!==c.spent+c.treasury||c.treasury<0||c.collected>e.used||
           (sale&&(sale.cash+sale.receipts+sale.treasury!==144+(sale.issued||0)||sale.left+sale.sold!==sale.stock)))
@@ -214,6 +214,9 @@ globalThis.Laboratorio=(()=>{
     const current=local(x),other=local(y);
     if(!current||!other)return {reason:'Sociedad sin población.'};
     const result={scope:'Sociedad propia',current,other};
+    const desk=w=>Capitales.summary(w,Gobierno.home(w));
+    if(x.era&&y.era&&(Gobierno.home(x).civic?.finance||Gobierno.home(y).civic?.finance))
+      result.capital={current:desk(x),other:desk(y)};
     const file=w=>Gobierno.home(w).civic?.file;
     const left=file(x),right=file(y);
     if(left&&right&&left.start===right.start&&x.day>=left.start+5){

@@ -79,6 +79,7 @@ globalThis.Historia=(()=>{
       tradition(w,target,target.id,0);
       const t=target.region.traditions[0];
       target.region.archives.push({...t,skill,saved:w.day});t.living=false;t.end=w.day;
+      w.trace?.archive(w,target,t,skill,true);
       tell(w,target,'Archivo','Se conservó un manual de '+Sociedades.skill(skill)+'. La práctica quedó sin taller.');
     }
     if(!w.day)CivilSim.replan(w);
@@ -138,6 +139,7 @@ globalThis.Historia=(()=>{
         m.report={day:w.day,from:host.id,to:g.id,days:Math.floor(host.stock/host.people),due:m.return,skill:host.society.skills.at(-1)??null};
         if(host.social?.idea)m.report.idea={origin:host.social.idea.origin,opened:host.social.idea.opened};
         m.heritage=sample(host);
+        w.trace?.send(host,m.report,m.heritage);
         tell(w,host,'Visita','Llegó una delegación de '+g.name+'. Todavía no hay ruta regular.',g.id);
       }
       return;
@@ -151,8 +153,9 @@ globalThis.Historia=(()=>{
         a.econ.routes.sort((x,y)=>x.id-y.id);
       }
       g.econ.news[h.id]=m.report;
+      w.trace?.receive(w,g,m.report,m.heritage,true);
       if(m.report.idea)Actores.receive(w,g,m.report);
-      receive(w,g,{...m.report,heritage:m.heritage});
+      receive(w,g,m.report,m.heritage);
       w.era.contacts++;
       result='Primer contacto con '+h.name+'. Disponés de tres lotes por ronda y la contraparte de uno.';
       tell(w,h,'Contacto','Ruta con '+g.name+'. Tenés capacidad para pedir un lote por ronda.',g.id);
@@ -201,31 +204,32 @@ globalThis.Historia=(()=>{
     return t?{origin:t.origin,school:t.school,from:g.id,ancestors:t.ancestors}:null;
   }
   const interpretations=['Custodia local','Cuentas abiertas','Custodios elegibles'];
-  function tradition(w,g,origin,school,via=null,ancestors=[]){
+  function tradition(w,g,origin,school,via=null,ancestors=[],sources=[]){
     const r=g.region;
     if(r.traditions.some(t=>t.origin===origin&&t.school===school&&t.living))return false;
     const t={origin,school,via,ancestors:[...ancestors],day:w.day,living:true,teacher:g.politics.leader};
     r.traditions.unshift(t);
+    w.trace?.school(w,g,t,sources);
     tell(w,g,'Tradición',interpretations[school]+(via===null?' · surgió una escuela local.':' · transmisión desde '+Gobierno.find(w,via).name+'.'),via);
     return true;
   }
-  function receive(w,g,report){
-    const h=report.heritage;
+  function receive(w,g,report,h=report.heritage){
     if(!h||!g.region||!g.people||report.due>w.day)return;
     const r=g.region;
     if(r.traditions.some(t=>t.origin===h.origin&&t.school===h.school))return;
-    if(r.traditions.length<8)tradition(w,g,h.origin,h.school,h.from,h.ancestors);
+    if(r.traditions.length<8)tradition(w,g,h.origin,h.school,h.from,h.ancestors,[report]);
   }
   function culture(w,g){
     const r=g.region,i=g.social?.idea;
     if(!w.game&&g.politics.stress>=2&&!r.traditions.length)tradition(w,g,g.id,0);
-    if(i&&!r.traditions.length)tradition(w,g,i.origin,i.opened?1:0,i.via);
+    if(i&&!r.traditions.length)tradition(w,g,i.origin,i.opened?1:0,i.via,[],[i]);
     if(r.founder!==g.politics.leader){
       r.founder=g.politics.leader;
       const t=r.traditions.find(x=>x.living);
-      if(t&&i?.request&&t.school!==1)tradition(w,g,t.origin,1,t.via,t.ancestors);
+      if(t&&i?.request&&t.school!==1)tradition(w,g,t.origin,1,t.via,t.ancestors,[t]);
       if(t&&g.politics.stress===0&&g.lastMonth?.gap&&r.traditions.length>1){
         t.living=false;t.end=w.day;
+        w.trace?.end(w,g,t);
         tell(w,g,'Tradición','Tras el relevo se interrumpió la enseñanza de '+interpretations[t.school]+'.');
       }
     }
@@ -236,7 +240,8 @@ globalThis.Historia=(()=>{
         if(!g.society.skills.includes(t.skill))g.society.skills.push(t.skill);
         if(g.society.project?.id===t.skill)g.society.project=null;
         if(!r.traditions.some(a=>a.living&&a.origin===t.origin&&a.school===t.school))
-          tradition(w,g,t.origin,t.school,t.via,t.ancestors);
+          tradition(w,g,t.origin,t.school,t.via,t.ancestors,[t]);
+        w.trace?.teach(w,g,t);
         tell(w,g,'Escuela','Prueba práctica aprobada · '+Sociedades.skill(t.skill)+'.');r.school=null;
       }
     }
@@ -274,14 +279,14 @@ globalThis.Historia=(()=>{
     if(type==='interpret'){
       const t=r.traditions.find(x=>x.living);
       valid(t&&[0,1,2].includes(value)&&!r.traditions.some(x=>x.origin===t.origin&&x.school===value&&x.living),'Hace falta una tradición y una interpretación distinta.');
-      spend(g,1);tradition(w,g,t.origin,value,t.via,t.ancestors);
+      spend(g,1);tradition(w,g,t.origin,value,t.via,t.ancestors,[t]);
       if(value===2&&g.social?.idea){g.social.idea.organized=true;Actores.experience(w,g,'association')}
       return 'Se organizó otra escuela. La anterior conserva su identidad.';
     }
     if(type==='combine'){
       const a=r.traditions.find(x=>x.living),b=a&&r.traditions.find(x=>x.living&&x.origin!==a.origin);
       valid(b&&!r.traditions.some(t=>t.ancestors.length&&t.living),'Se necesitan dos linajes de ideas y ninguna síntesis vigente.');
-      spend(g,2);tradition(w,g,'mix-'+g.id+'-'+w.day,2,null,[a.origin,b.origin]);
+      spend(g,2);tradition(w,g,'mix-'+g.id+'-'+w.day,2,null,[a.origin,b.origin],[a,b]);
       return 'La nueva escuela reúne dos tradiciones. Los custodios pueden elegirse.';
     }
     if(type==='archive'){
@@ -290,6 +295,7 @@ globalThis.Historia=(()=>{
       const skill=g.society.skills.at(-1);
       valid(!r.archives.some(x=>x.skill===skill&&x.origin===t.origin&&x.school===t.school),'Ese documento ya está archivado.');
       spend(g,1);r.archives.push({...t,skill,saved:w.day});
+      w.trace?.archive(w,g,t,skill,false);
       return 'Quedó una copia de la práctica y su tradición en el archivo local.';
     }
     if(type==='teach'){
@@ -313,6 +319,7 @@ globalThis.Historia=(()=>{
       r.duty+=2;
       if(Sociedades.learn(r.training,true,true)){
         r.training=null;r.maritime=true;
+        w.trace?.sail(w,g);
         tell(w,g,'Navegación','La tripulación completó dos ciclos y aprobó la prueba costera.');
       }
     }
@@ -364,4 +371,127 @@ globalThis.Historia=(()=>{
   }
   return {configure,scenarios,context,authorities,interpretations,modes,begin,init,terrain,weather,environment,repair,closed,
     order,monthly,sample,receive,boundary,tick};
+})();
+
+// Índice efímero. Las fuentes de un envío se fijan cuando sale, aunque al
+// llegar ya haya otro docente o el remitente haya cambiado de escuela.
+globalThis.Enciclopedia=(()=>{
+  function index(){
+    const rows=[],sites=new Map(),refs=new WeakMap(),outbox=new WeakMap(),received=new WeakMap();
+    const skill=Sociedades.skill,schoolName=t=>Historia.interpretations[t.school];
+    function site(g){
+      if(!sites.has(g.id))sites.set(g.id,{n:0,skills:new Map(),actors:new Map(),reports:new Map()});
+      return sites.get(g.id);
+    }
+    function add(w,g,kind,title,source,links=[]){
+      const key=g.id+'-'+(++site(g).n);
+      rows.push({key,id:g.id,place:g.name,day:w.day,kind,title,source,
+        links:[...new Set(links.filter(Boolean))]});
+      return key;
+    }
+    function institution(w,g,name){
+      const s=site(g);
+      return s[name]??=add(w,g,'Institución',name,'Primera actividad registrada en esta comunidad.');
+    }
+    function discovery(w,g,id,source,links){
+      const k=add(w,g,'Descubrimiento',skill(id),source,links);
+      site(g).skills.set(id,k);
+    }
+    const school=g=>g.region?.traditions.find(t=>t.living);
+    const trace={
+      leader(w,g){
+        const p=g.politics;
+        site(g).actors.set(p.leader,add(w,g,'Actor',p.leader,'Inicio de mandato · '+p.regime+' · '+p.block));
+      },
+      foundation(w,g,parent){
+        for(const id of g.society.skills){
+          const origin=parent?'Fundación desde '+parent.name:'Supuesto inicial del escenario';
+          site(g).skills.set(id,add(w,g,'Práctica',skill(id),origin,parent?[site(parent).skills.get(id)]:[]));
+        }
+      },
+      send(g,r,h){
+        outbox.set(r,[site(g).skills.get(r.skill),h&&refs.get(school(g)),r.idea&&refs.get(g.social.idea)]);
+      },
+      receive(w,g,r,h,visit=false){
+        if(r.due>w.day||r.to!==g.id)return;
+        const s=site(g),from=Gobierno.find(w,r.from);
+        const label=(visit?'Expedición':'Informe comercial')+' desde '+from.name;
+        const source=label+' · observado el '+CivilSim.label(r.day)+' · recibido el '+CivilSim.label(w.day);
+        // Un mismo mensaje puede traer tres afirmaciones con antecedentes distintos.
+        // Se indexa la primera noticia de cada contenido por vía y remitente.
+        const first=(item,title,index)=>{
+          const key=label+' '+item;
+          if(!s.reports.has(key))s.reports.set(key,add(w,g,'Transmisión',title,source+
+            (index===0?'. El aviso por sí solo no acredita dominio local.':''),[outbox.get(r)?.[index]]));
+          return s.reports.get(key);
+        };
+        const packet={};
+        if(r.skill!=null)packet.skill=first('práctica '+r.skill,skill(r.skill),0);
+        if(h)packet.school=first('escuela '+h.school+' '+h.origin,schoolName(h),1);
+        if(r.idea)packet.idea=first('juramento '+r.idea.origin,'Juramento del granero',2);
+        received.set(r,packet);
+      },
+      idea(w,g,via){
+        refs.set(g.social.idea,add(w,g,'Idea','Juramento del granero',
+          via?'Testimonio recibido':'Proclamación local', [received.get(via?.report)?.idea]));
+      },
+      school(w,g,t,sources){
+        refs.set(t,add(w,g,'Escuela',schoolName(t),
+          (sources.length>1?'Síntesis de dos tradiciones':sources[0]?.due!=null?'Enseñanza recibida':
+            sources[0]?.saved!=null?'Reapertura desde el archivo':sources[0]?.teacher?'Reinterpretación local':'Formación local')+
+            ' · docente '+t.teacher,[site(g).actors.get(t.teacher),...sources.map(x=>received.get(x)?.school??refs.get(x))]));
+      },
+      end(w,g,t){
+        add(w,g,'Escuela',schoolName(t),'Enseñanza interrumpida tras el relevo.',[refs.get(t)]);
+      },
+      archive(w,g,t,id,initial){
+        const s=site(g),doc=g.region.archives.at(-1);
+        refs.set(doc,add(w,g,'Obra','Manual de '+skill(id),
+          (initial?'Supuesto inicial · enseñanza interrumpida':'Copia local')+
+          ' · autoría sin acreditar. Docente de la tradición · '+t.teacher,
+          [institution(w,g,'Archivo local'),refs.get(t),s.skills.get(id)]));
+        if(initial)s.skills.delete(id);
+      },
+      teach(w,g,doc){
+        discovery(w,g,doc.skill,'Prueba aprobada a partir del manual.',
+          [refs.get(doc),institution(w,g,'Taller de enseñanza'),refs.get(g.region.traditions.find(t=>
+            t.living&&t.origin===doc.origin&&t.school===doc.school))]);
+      },
+      project(p,report){
+        if(report)refs.set(p,{first:received.get(report)?.skill,due:report.due});
+      },
+      learn(w,g,p){
+        const news=refs.get(p);
+        discovery(w,g,p.id,'Prueba local aprobada · '+(news?'aviso usado del '+CivilSim.label(news.due):'investigación propia')+
+          ' · inicio el '+CivilSim.label(p.started),[news?.first,institution(w,g,'Taller de enseñanza')]);
+      },
+      work(w,g,p){
+        const k=add(w,g,'Obra',p.title,'Obra terminada · responsable inicial '+p.author,[site(g).actors.get(p.author)]);
+        if(p.kind==='school')discovery(w,g,p.skill,'Formación en el taller construido.',[k,institution(w,g,'Taller de enseñanza')]);
+      },
+      sail(w,g){
+        add(w,g,'Descubrimiento','Navegación costera','Prueba de tripulación aprobada.',[institution(w,g,'Taller de navegación')]);
+      }
+    };
+    return {rows,trace};
+  }
+  function consult(source,coasts,day,trial=false){
+    if(!Number.isInteger(day)||day<0||day>source.day)throw Error('Fecha fuera de la partida.');
+    const {rows,trace}=index();
+    let w;
+    if(source.game)w=Gobierno.replay(source,coasts,day,trial,trace);
+    else{
+      w=CivilSim.create(source.seed,coasts,source.large,source.stress,trace);
+      Historia.configure(w,source.scenario);
+      CivilSim.advance(w,day);
+    }
+    // La consulta del pasado no concede visión global a quien hoy tiene vista local.
+    const local=!!(Gobierno.limited(source)||Gobierno.limited(w));
+    const active=w.game?.active;
+    const visible=local?rows.filter(r=>r.id===active):rows;
+    const allowed=new Set(visible.map(r=>r.key));
+    for(const r of visible)r.links=r.links.filter(k=>allowed.has(k));
+    return {day,local,active,rows:visible.reverse()};
+  }
+  return {consult};
 })();

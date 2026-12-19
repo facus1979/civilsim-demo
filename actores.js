@@ -43,6 +43,7 @@ globalThis.Actores=(()=>{
     if(s.idea)return;
     s.idea={origin:via?.origin??g.id,via:via?.from??null,day:w.day,reach:via?40:100,attendance:via?0:80,
       convinced:via?15:20,organized:false,opened:false,request:false,reading:'Revisar a los administradores'};
+    w.trace?.idea(w,g,via);
     remember(w,g,via?'Llegó el juramento por una ruta comercial.':'Se proclamó el juramento del granero.',via?.from??null);
   }
   function experience(w,g,fact){
@@ -74,7 +75,7 @@ globalThis.Actores=(()=>{
   }
   function receive(w,g,r){
     if(!r.idea||!active(w))return;
-    if(!g.social.idea)idea(w,g,{origin:r.idea.origin,from:r.from});
+    if(!g.social.idea)idea(w,g,{origin:r.idea.origin,from:r.from,report:r});
     else if(g.social.idea.origin===r.idea.origin&&r.idea.opened&&!g.social.idea.learned){
       g.social.idea.learned=true;experience(w,g,'news');
     }
@@ -192,7 +193,7 @@ globalThis.Actores=(()=>{
       s.idea.request=false;c.support=clamp(c.support-8);s.person.conviction=clamp(s.person.conviction-10);
       remember(w,g,'La autoridad se eximió del juramento.',null);return 'La exención costó ocho puntos de apoyo.';
     }
-    return Credito.order(w,g,type);
+    return Credito.order(w,g,type,value);
   }
   return {active,setup,activate,monthly,receive,petition,experience,remember,stance,draft,reply,transit,inspect,order};
 })();

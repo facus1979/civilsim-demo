@@ -188,3 +188,7 @@ progress::-webkit-progress-value{border-radius:8px;background:var(--mint)}
 #trialLog,#pairReport{white-space:pre-line;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #branches button{margin-block:4px;overflow-wrap:anywhere}
 #branchList p{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#timeline [aria-pressed="true"]{color:var(--mint);border-color:var(--mint);background:#183c43}
+#timeline .event{white-space:normal;overflow-wrap:anywhere}
+#events>strong{display:block;margin:1em 0 .5em;color:var(--mint);font-size:13px}
+#catalog p{margin:.5em 0;color:var(--dim);font-size:13px}

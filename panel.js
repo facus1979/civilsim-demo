@@ -127,7 +127,7 @@ globalThis.PanelGobierno=(()=>{
     $('indicators').innerHTML=[['Reserva',days+(days===1?' día':' días')],['Apoyo',c.support+' %'],['Tesoro',c.treasury],['Sesiones',Math.max(0,gov.capacity(g)-c.sessions)+' / '+gov.capacity(g)]]
       .map(([key,x])=>'<div><b>'+x+'</b>'+key+'</div>').join('');
     $('decision').textContent=c.last;
-    $('council').querySelector('small').textContent=w.era?'Gobierno · MVP 3':Actores.active(w)?'Gobierno · MVP 2':'Gobierno · MVP 1';
+    $('council').querySelector('small').textContent=w.era?'Gobierno · MVP 4':Actores.active(w)?'Gobierno · MVP 2':'Gobierno · MVP 1';
     const pending=game.pending;
     $('domains').hidden=!!pending||!!game.exile;
     const modern=Actores.active(w);
@@ -142,7 +142,7 @@ globalThis.PanelGobierno=(()=>{
     else if(c.caretaker&&tab!==4)body=note('El consejo tiene el control efectivo. Necesitás recuperar 40 de apoyo al abrir el mes.')+action('petition','Solicitar una audiencia · +5 de apoyo','',c.appealed);
     else body=[cabinet,finance,projects,diplomacy,mandate,Mesa.treaty,Mesa.reports,Mesa.actors,Mesa.bank,Regiones.explore,Regiones.province,Regiones.economy][tab](w,g,selected);
     if(!modern&&!pending&&!game.exile)body=note('Partida del MVP 1. Guardá una copia antes de cambiar las reglas.')+action('upgrade','Activar el MVP 2 en esta partida')+body;
-    if(modern&&!w.era&&!pending&&!game.exile)body=note('Esta partida conserva las reglas del MVP 2. Guardá una copia antes de actualizarlas.')+action('era','Activar el MVP 3 en esta partida','world')+body;
+    if(modern&&!w.era&&!pending&&!game.exile)body=note('Esta partida conserva las reglas del MVP 2. Guardá una copia antes de actualizarlas.')+action('era','Activar escenarios regionales en esta partida','world')+body;
     const full=c.sessions>=gov.capacity(g)&&!pending;
     $('policy').innerHTML=(full?note('Sin sesiones disponibles. Avanzá al próximo mes.'):'')+body;
     if(full||locked)for(const b of $('policy').querySelectorAll('button:not([data-do="upgrade"]):not([data-do="era"])'))b.disabled=true;
@@ -163,7 +163,7 @@ globalThis.PanelGobierno=(()=>{
     $('expansion').hidden=!w.era;
     if(w.era){
       const [title,,desc]=Historia.scenarios[w.era.scenario];
-      $('sceneName').textContent=title+' · MVP 3';
+      $('sceneName').textContent=title+' · MVP 4';
       const r=g?.region;
       const routes=playing?g.econ.routes.filter(x=>x.capacity).length:0;
       const request=playing&&g.econ.routes.find(a=>a.inbox&&!a.inbox.due);

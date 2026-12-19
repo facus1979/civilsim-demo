@@ -86,7 +86,7 @@ globalThis.CivilSim = (() => {
     cell.polygon=polygon;
     cell.neighbors=nearby.filter(n=>polygon.filter(p=>Math.abs(n.side(p))<1e-7).length>=2).map(n=>n.id);
   }
-  function create(seed,coasts,large=false,stress=false) {
+  function create(seed,coasts,large=false,stress=false,trace=null) {
     const cols=large?125:100, rows=large?80:50, rings=ringsOf(coasts);
     const cells=Array.from({length:rows*cols},(_,id)=>{
       const x=(id%cols+.27+.46*random(19,id,0))*360/cols;
@@ -116,6 +116,8 @@ globalThis.CivilSim = (() => {
     });
     const world={seed,large,stress,day:0,cells,groups,focus:groups[0].id,
       trips:[],moves:[],travelConsumed:0};
+    // Solo en la reconstrucción de la enciclopedia. Nunca se serializa.
+    if(trace)Object.defineProperty(world,'trace',{value:trace});
     Intercambio.init(world);
     for(const g of groups)Intercambio.join(world,g);
     for(const g of groups)Sociedades.start(world,g);

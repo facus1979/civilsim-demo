@@ -81,6 +81,7 @@ globalThis.Intercambio=(()=>{
         report.heritage=Historia.sample(g);
         if(g.civic?.money?.last)report.quote=Plaza.quote(g);
       }
+      w.trace?.send(g,report,report.heritage);
       m.reports.push(report);
       if(request<=0)continue;
       const capacity=best.capacity??Math.max(1,Math.floor(120/best.path.length));
@@ -146,6 +147,7 @@ globalThis.Intercambio=(()=>{
     for(const r of m.reports)if(r.due===w.day){
       const receiver=byId.get(r.to);
       receiver.econ.news[r.from]=r;
+      w.trace?.receive(w,receiver,r,r.heritage);
       if(r.idea)Actores.receive(w,receiver,r);
       if(w.era)Historia.receive(w,receiver,r);
     }
